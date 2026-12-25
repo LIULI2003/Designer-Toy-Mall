@@ -48,7 +48,7 @@
                   </div>
                   <div class="banner-link" v-if="banner.link">
                     <span class="link-icon">🔗</span>
-                    {{ banner.link }}
+                    跳转: {{ banner.link }}
                   </div>
                 </div>
               </div>
@@ -84,14 +84,28 @@
       class="banner-dialog"
     >
       <el-form :model="form" :rules="rules" ref="formRef" label-width="80px" class="banner-form">
-        <el-form-item label="图片" prop="image">
-          <el-input v-model="form.image" placeholder="请输入图片URL" />
+        <el-form-item label="图片" prop="image" required>
+          <el-upload
+            class="image-uploader"
+            :show-file-list="false"
+            :on-success="handleImageSuccess"
+            :before-upload="beforeImageUpload"
+            :headers="uploadHeaders"
+            action="/api/upload"
+            accept="image/*"
+          >
+            <img v-if="form.image" :src="form.image" class="image-preview" />
+            <el-icon v-else class="image-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+          <div class="image-url-input-wrapper">
+            <el-input v-model="form.image" placeholder="或输入图片URL" />
+          </div>
         </el-form-item>
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" placeholder="请输入标题" />
         </el-form-item>
-        <el-form-item label="链接" prop="link">
-          <el-input v-model="form.link" placeholder="请输入跳转链接" />
+        <el-form-item label="跳转链接" prop="link">
+          <el-input v-model="form.link" placeholder="例如: /product/1 或 /products" />
         </el-form-item>
         <el-form-item label="排序" prop="sort">
           <el-input-number v-model="form.sort" :min="0" style="width: 100%;" />
@@ -114,7 +128,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Switch, Picture } from '@element-plus/icons-vue'
 import request from '@/utils/request'
@@ -122,6 +136,13 @@ import request from '@/utils/request'
 const loading = ref(false)
 const submitting = ref(false)
 const banners = ref([])
+
+const uploadHeaders = computed(() => {
+  const token = localStorage.getItem('adminToken')
+  return {
+    Authorization: token ? `Bearer ${token}` : ''
+  }
+})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -137,7 +158,7 @@ const form = reactive({
 })
 
 const rules = {
-  image: [{ required: true, message: '请输入图片URL', trigger: 'blur' }]
+  image: [{ required: true, message: '请上传或输入图片URL', trigger: 'blur' }]
 }
 
 const loadBanners = async () => {
@@ -164,6 +185,34 @@ const handleEdit = (row) => {
   dialogVisible.value = true
 }
 
+const handleImageSuccess = (response) => {
+  if (response.code === 200) {
+    if (typeof response.data === 'string') {
+      form.image = response.data
+    } else if (response.data && response.data.url) {
+      form.image = response.data.url
+    }
+    ElMessage.success('图片上传成功')
+  } else {
+    ElMessage.error(response.message || '图片上传失败')
+  }
+}
+
+const beforeImageUpload = (file) => {
+  const isImage = file.type.startsWith('image/')
+  const isLt2M = file.size / 1024 / 1024 < 2
+
+  if (!isImage) {
+    ElMessage.error('只能上传图片文件!')
+    return false
+  }
+  if (!isLt2M) {
+    ElMessage.error('图片大小不能超过 2MB!')
+    return false
+  }
+  return true
+}
+
 const handleSubmit = async () => {
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
@@ -171,7 +220,7 @@ const handleSubmit = async () => {
       submitting.value = true
       try {
         if (isEdit.value) {
-          await request({ url: '/admin/banners', method: 'put', data: form })
+          await request({ url: `/admin/banners/${form.id}`, method: 'put', data: form })
           ElMessage.success('修改成功')
         } else {
           await request({ url: '/admin/banners', method: 'post', data: form })
@@ -465,6 +514,46 @@ onMounted(() => {
 .banner-form :deep(.el-form-item__label) {
   font-weight: 500;
   color: var(--color-text-primary);
+}
+
+.image-uploader {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.image-uploader :deep(.el-upload) {
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all var(--transition-fast);
+  width: 100%;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-primary);
+}
+
+.image-uploader :deep(.el-upload:hover) {
+  border-color: var(--color-primary);
+}
+
+.image-uploader-icon {
+  font-size: 32px;
+  color: var(--color-text-tertiary);
+}
+
+.image-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.image-url-input-wrapper {
+  margin-top: 8px;
 }
 
 @media (max-width: 1024px) {

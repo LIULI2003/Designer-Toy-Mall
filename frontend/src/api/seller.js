@@ -48,7 +48,7 @@ export const getUnreadMessageCount = () => {
 
 export const getSellerAfterSalesList = (params) => {
   return request({
-    url: '/sellers/after-sales',
+    url: '/seller/after-sales',
     method: 'get',
     params
   })
@@ -56,14 +56,14 @@ export const getSellerAfterSalesList = (params) => {
 
 export const getSellerAfterSalesCounts = () => {
   return request({
-    url: '/sellers/after-sales/counts',
+    url: '/seller/after-sales/counts',
     method: 'get'
   })
 }
 
 export const handleSellerAfterSales = (id, data) => {
   return request({
-    url: `/sellers/after-sales/${id}/handle`,
+    url: `/seller/after-sales/${id}/handle`,
     method: 'put',
     data
   })

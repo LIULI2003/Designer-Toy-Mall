@@ -124,10 +124,8 @@ public class UserService extends ServiceImpl<UserMapper, User> {
 
         try {
             String avatarUrl = saveAvatar(avatar);
-            System.out.println("=== 保存头像成功: " + avatarUrl + " ===");
             user.setAvatar(avatarUrl);
         } catch (Exception e) {
-            System.out.println("=== 头像保存失败: " + e.getMessage() + " ===");
             throw new BusinessException("头像上传失败");
         }
 
@@ -138,9 +136,7 @@ public class UserService extends ServiceImpl<UserMapper, User> {
             user.setGender(gender);
         }
 
-        System.out.println("=== 更新前的用户头像: " + user.getAvatar() + " ===");
         baseMapper.updateById(user);
-        System.out.println("=== 更新后的用户头像: " + user.getAvatar() + " ===");
         return convertToVO(user);
     }
 

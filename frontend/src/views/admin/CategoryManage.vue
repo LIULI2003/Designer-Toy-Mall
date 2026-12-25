@@ -1,102 +1,135 @@
 <template>
   <div class="category-management">
     <div class="page-header">
-      <h1 class="page-title">
-        <el-icon><Folder /></el-icon>
-        分类管理
-      </h1>
-      <p class="page-subtitle">共 {{ totalCategories }} 个分类</p>
+      <div class="header-content">
+        <div class="header-left">
+          <div class="header-icon">
+            <el-icon :size="32"><FolderOpened /></el-icon>
+          </div>
+          <div class="header-text">
+            <h1 class="page-title">分类管理</h1>
+            <p class="page-subtitle">共 {{ totalCategories }} 个分类</p>
+          </div>
+        </div>
+        <el-button type="primary" class="add-btn" @click="handleAdd">
+          <el-icon><Plus /></el-icon>
+          添加分类
+        </el-button>
+      </div>
     </div>
 
-    <div class="main-content">
-      <div class="filter-section glass-card">
-        <div class="search-bar-wrapper">
-          <el-button type="primary" class="add-btn" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            添加分类
-          </el-button>
+    <div class="categories-container" v-loading="loading">
+      <div v-if="categories.length === 0 && !loading" class="empty-state">
+        <div class="empty-icon">
+          <el-icon :size="64"><Folder /></el-icon>
         </div>
+        <h3>暂无分类数据</h3>
+        <p>点击上方按钮添加第一个分类</p>
+        <el-button type="primary" @click="handleAdd">添加分类</el-button>
       </div>
 
-      <div class="categories-container glass-card" v-loading="loading">
-        <div v-if="categories.length === 0 && !loading" class="empty-state">
-          <el-icon class="empty-icon"><Folder /></el-icon>
-          <p>暂无分类数据</p>
-          <el-button type="primary" @click="handleAdd">添加第一个分类</el-button>
-        </div>
+      <div v-else class="category-grid">
+        <div
+          v-for="(category, index) in categories"
+          :key="category.id"
+          class="category-card"
+          :class="{ 'has-children': hasChildren(category) }"
+          :style="{ animationDelay: `${index * 0.05}s` }"
+          @mouseleave="collapseExpand(category.id)"
+        >
+          <div class="card-main" @mouseenter="toggleExpand(category.id, category)">
+            <div class="card-expand" v-if="hasChildren(category)">
+              <el-icon
+                class="expand-icon"
+                :class="{ 'is-expanded': expandedState[category.id] }"
+                :size="16"
+              >
+                <ArrowRight />
+              </el-icon>
+            </div>
+            <div class="card-expand" v-else style="width: 20px;"></div>
 
-        <div v-else class="category-list">
-          <div
-            v-for="(category, index) in categories"
-            :key="category.id"
-            class="category-card"
-            :style="{ animationDelay: `${index * 0.05}s` }"
-            @mouseenter="hoveredCategoryId = category.id"
-            @mouseleave="hoveredCategoryId = null"
-          >
-            <div class="category-main">
-              <div class="category-left">
-                <div class="category-icon">{{ getCategoryIcon(category.name) }}</div>
-                <div class="category-info">
-                  <div class="category-name">{{ category.name }}</div>
-                  <div class="category-meta">
-                    <span class="meta-item">排序: {{ category.sort }}</span>
-                    <el-tag :type="category.status === 1 ? 'success' : 'info'" size="small">
-                      {{ category.status === 1 ? '启用' : '禁用' }}
-                    </el-tag>
-                  </div>
-                </div>
-              </div>
-              <div class="category-right">
-                <el-button type="primary" link @click="handleEdit(category)">
-                  <el-icon><Edit /></el-icon>
-                  编辑
-                </el-button>
-                <el-button type="danger" link @click="handleDelete(category)">
-                  <el-icon><Delete /></el-icon>
-                  删除
-                </el-button>
+            <div class="card-icon" :class="{ 'icon-active': category.status === 1 }">
+              <el-icon :size="28">
+                <component :is="getCategoryIcon(category.name)" />
+              </el-icon>
+            </div>
+
+            <div class="card-content">
+              <div class="card-title">{{ category.name }}</div>
+              <div class="card-meta">
+                <span class="meta-sort">排序 {{ category.sort }}</span>
+                <el-tag
+                  :type="category.status === 1 ? 'success' : 'info'"
+                  size="small"
+                  class="status-tag"
+                >
+                  {{ category.status === 1 ? '启用' : '禁用' }}
+                </el-tag>
               </div>
             </div>
-            
-            <transition name="slide">
-              <div v-if="hasChildren(category) && hoveredCategoryId === category.id" class="children-section">
-                <div class="children-header">
-                  <span>子分类</span>
-                  <el-button type="primary" link size="small" @click="handleAddChild(category)">
-                    <el-icon><Plus /></el-icon>
-                    添加
-                  </el-button>
-                </div>
-                <div class="children-list">
-                  <div
-                    v-for="child in category.children"
-                    :key="child.id"
-                    class="child-card"
-                  >
-                    <div class="child-icon">📁</div>
-                    <div class="child-info">
-                      <div class="child-name">{{ child.name }}</div>
-                      <div class="child-meta">
-                        <span>排序: {{ child.sort }}</span>
-                        <el-tag :type="child.status === 1 ? 'success' : 'info'" size="small">
-                          {{ child.status === 1 ? '启用' : '禁用' }}
-                        </el-tag>
-                      </div>
-                    </div>
-                    <div class="child-actions">
-                      <el-button type="primary" link size="small" @click="handleEdit(child)">
-                        <el-icon><Edit /></el-icon>
-                      </el-button>
-                      <el-button type="danger" link size="small" @click="handleDelete(child)">
-                        <el-icon><Delete /></el-icon>
-                      </el-button>
-                    </div>
+
+            <div class="card-actions" @click.stop>
+              <el-button
+                type="primary"
+                link
+                class="action-btn"
+                @click="handleEdit(category)"
+              >
+                <el-icon :size="16"><Edit /></el-icon>
+              </el-button>
+              <el-button
+                type="danger"
+                link
+                class="action-btn"
+                @click="handleDelete(category)"
+              >
+                <el-icon :size="16"><Delete /></el-icon>
+              </el-button>
+              <el-button
+                v-if="hasChildren(category)"
+                type="warning"
+                link
+                class="action-btn child-add"
+                @click="handleAddChild(category)"
+              >
+                <el-icon :size="16"><Plus /></el-icon>
+              </el-button>
+            </div>
+          </div>
+
+          <div v-if="hasChildren(category) && expandedState[category.id]" class="children-panel">
+              <div class="children-divider"></div>
+              <div class="children-list">
+                <div
+                  v-for="(child, index) in category.children"
+                  :key="child.id"
+                  class="child-item"
+                  :style="{ animationDelay: `${index * 0.08}s` }"
+                >
+                  <div class="child-icon" :class="{ 'icon-active': child.status === 1 }">
+                    <el-icon :size="18"><Folder /></el-icon>
+                  </div>
+                  <div class="child-content">
+                    <span class="child-name">{{ child.name }}</span>
+                    <el-tag
+                      :type="child.status === 1 ? 'success' : 'info'"
+                      size="small"
+                    >
+                      {{ child.status === 1 ? '启用' : '禁用' }}
+                    </el-tag>
+                  </div>
+                  <div class="child-actions">
+                    <el-button type="primary" link size="small" @click="handleEdit(child)">
+                      <el-icon :size="14"><Edit /></el-icon>
+                    </el-button>
+                    <el-button type="danger" link size="small" @click="handleDelete(child)">
+                      <el-icon :size="14"><Delete /></el-icon>
+                    </el-button>
                   </div>
                 </div>
               </div>
-            </transition>
-          </div>
+            </div>
         </div>
       </div>
     </div>
@@ -104,7 +137,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑分类' : '添加分类'"
-      width="500px"
+      width="480px"
       destroy-on-close
       class="category-dialog"
     >
@@ -130,9 +163,7 @@
 
         <el-form-item label="状态" prop="status">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
-          <span style="margin-left: 10px; font-size: 14px; color: #666;">
-            {{ form.status === 1 ? '启用' : '禁用' }}
-          </span>
+          <span class="status-label">{{ form.status === 1 ? '启用' : '禁用' }}</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -148,14 +179,14 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Folder, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Folder, FolderOpened, Plus, Edit, Delete, ArrowRight, Goods, PriceTag, Grid, Present, Tickets } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const loading = ref(false)
 const submitting = ref(false)
 const categories = ref([])
 const categoryOptions = ref([])
-const hoveredCategoryId = ref(null)
+const expandedState = ref({})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -177,6 +208,24 @@ const hasChildren = (category) => {
   return category.children && category.children.length > 0
 }
 
+const toggleExpand = (id, category) => {
+  // 鼠标悬停时展开
+  if (hasChildren(category)) {
+    expandedState.value = {
+      ...expandedState.value,
+      [id]: true
+    }
+  }
+}
+
+const collapseExpand = (id) => {
+  // 鼠标移开时收起
+  expandedState.value = {
+    ...expandedState.value,
+    [id]: false
+  }
+}
+
 const totalCategories = computed(() => {
   const countCategories = (items) => {
     let count = items.length
@@ -192,13 +241,13 @@ const totalCategories = computed(() => {
 
 const getCategoryIcon = (name) => {
   const icons = {
-    '手办模型': '🎭',
-    '盲盒': '🎁',
-    '积木': '🧱',
-    '玩偶公仔': '🧸',
-    '卡通衍生品': '🎨'
+    '手办模型': Goods,
+    '盲盒': PriceTag,
+    '积木': Grid,
+    '玩偶公仔': Present,
+    '卡通衍生品': Tickets
   }
-  return icons[name] || '📂'
+  return icons[name] || Folder
 }
 
 const handleAdd = () => {
@@ -313,57 +362,82 @@ onMounted(() => {
 }
 
 .page-header {
-  margin-bottom: 8px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%);
+  border-radius: 20px;
+  padding: 24px 28px;
+  border: 1px solid rgba(102, 126, 234, 0.15);
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16px;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+}
+
+.header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .page-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--color-text-primary);
-  margin: 0 0 8px 0;
-}
-
-.page-title .el-icon {
-  font-size: 32px;
-  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.2;
 }
 
 .page-subtitle {
-  margin: 0;
   font-size: 14px;
   color: var(--color-text-tertiary);
-}
-
-.main-content {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.filter-section {
-  padding: 20px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
-}
-
-.search-bar-wrapper {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+  margin: 0;
 }
 
 .add-btn {
-  background: var(--color-text-primary);
-  border-color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.add-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+}
+
+.add-btn:active {
+  transform: translateY(0);
 }
 
 .categories-container {
-  padding: 20px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
+  min-height: 400px;
 }
 
 .empty-state {
@@ -371,43 +445,59 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60px;
-  color: var(--color-text-tertiary);
-  gap: 16px;
+  padding: 80px 20px;
+  text-align: center;
 }
 
 .empty-icon {
-  font-size: 48px;
-  opacity: 0.5;
+  width: 120px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: 50%;
+  color: var(--color-text-tertiary);
+  margin-bottom: 24px;
+}
+
+.empty-state h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
 }
 
 .empty-state p {
-  margin: 0;
-  font-size: 15px;
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  margin: 0 0 24px 0;
 }
 
-.category-list {
+.category-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 16px;
 }
 
 .category-card {
-  display: flex;
-  flex-direction: column;
   background: var(--color-bg-secondary);
-  border-radius: 12px;
-  padding: 20px;
-  transition: all var(--transition-fast);
+  border-radius: 16px;
   border: 1px solid var(--color-border);
+  overflow: hidden;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   animation: fadeInUp 0.4s ease-out both;
-  gap: 16px;
+}
+
+.category-card:hover {
+  border-color: rgba(102, 126, 234, 0.4);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.12);
 }
 
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -415,150 +505,225 @@ onMounted(() => {
   }
 }
 
-.category-card:hover {
-  border-color: var(--color-text-tertiary);
-  transform: translateY(-2px);
-  background: var(--color-bg-glass);
-}
-
-.category-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
-
-.category-left {
+.card-main {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 16px 20px;
+  cursor: pointer;
+}
+
+.card-expand {
+  flex-shrink: 0;
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.expand-icon {
+  color: var(--color-text-tertiary);
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.expand-icon.is-expanded {
+  transform: rotate(90deg);
+}
+
+.card-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-primary);
+  border-radius: 12px;
+  color: var(--color-text-tertiary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-icon.icon-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+  color: #667eea;
+}
+
+.card-content {
   flex: 1;
   min-width: 0;
-}
-
-.category-icon {
-  font-size: 32px;
-  flex-shrink: 0;
-}
-
-.category-info {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
 }
 
-.category-name {
+.card-title {
   font-size: 15px;
   font-weight: 600;
   color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.category-meta {
+.card-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.category-meta .meta-item {
+.meta-sort {
   font-size: 12px;
   color: var(--color-text-tertiary);
 }
 
-.category-right {
+.status-tag {
+  transform: scale(0.85);
+  transform-origin: left;
+}
+
+.card-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
 }
 
-.category-right .el-button {
-  font-size: 13px;
-}
-
-.children-section {
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-}
-
-.children-header {
+.action-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
+  justify-content: center;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+
+.action-btn:hover {
+  background: var(--color-bg-primary);
+}
+
+.action-btn.child-add {
+  color: #e6a23c;
+}
+
+.children-panel {
+  overflow: hidden;
+}
+
+.children-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-border), transparent);
+  margin: 0 20px;
 }
 
 .children-list {
+  padding: 12px 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.child-card {
+.child-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 10px 14px;
   background: var(--color-bg-primary);
   border-radius: 10px;
   transition: all 0.2s ease;
+  animation: fadeInUpItem 0.5s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  opacity: 0;
+  animation-fill-mode: both;
 }
 
-.child-card:hover {
+@keyframes fadeInUpItem {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.child-item:hover {
   background: var(--color-bg-glass);
 }
 
 .child-icon {
-  font-size: 20px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-secondary);
+  border-radius: 8px;
+  color: var(--color-text-tertiary);
+  transition: all 0.15s ease;
 }
 
-.child-info {
+.child-icon.icon-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  color: #667eea;
+}
+
+.child-content {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
 }
 
 .child-name {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-primary);
-}
-
-.child-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .child-actions {
   display: flex;
-  gap: 4px;
-  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
+.children-panel {
+  overflow: hidden;
+  animation: slideDown 0.6s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  transform-origin: top;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    max-height: 500px;
+    transform: translateY(0);
+  }
 }
 
 .category-dialog :deep(.el-dialog) {
-  border-radius: 16px;
+  border-radius: 20px;
   overflow: hidden;
   background: var(--color-bg-primary);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
 }
 
 .category-dialog :deep(.el-dialog__header) {
-  background: var(--color-bg-secondary);
-  padding: 18px 24px;
+  background: linear-gradient(135deg, var(--color-bg-secondary) 0%, var(--color-bg-primary) 100%);
+  padding: 20px 24px;
   margin: 0;
   border-bottom: 1px solid var(--color-border);
 }
@@ -566,19 +731,36 @@ onMounted(() => {
 .category-dialog :deep(.el-dialog__title) {
   color: var(--color-text-primary);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .category-dialog :deep(.el-dialog__headerbtn .el-dialog__close) {
   color: var(--color-text-tertiary);
+  transition: all 0.2s ease;
 }
 
 .category-dialog :deep(.el-dialog__headerbtn:hover .el-dialog__close) {
-  color: var(--color-text-primary);
+  color: #667eea;
+  transform: rotate(90deg);
 }
 
 .category-dialog :deep(.el-dialog__body) {
-  padding: 20px;
+  padding: 24px;
+}
+
+.category-dialog :deep(.el-fade-enter-active),
+.category-dialog :deep(.el-fade-leave-active) {
+  transition: opacity 0.2s, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.category-dialog :deep(.el-fade-enter-from) {
+  opacity: 0;
+  transform: scale(0.95) translateY(-10px);
+}
+
+.category-dialog :deep(.el-fade-leave-to) {
+  opacity: 0;
+  transform: scale(0.98);
 }
 
 .category-form :deep(.el-form-item__label) {
@@ -586,24 +768,15 @@ onMounted(() => {
   color: var(--color-text-primary);
 }
 
-/* 过渡动画 */
-.slide-enter-active,
-.slide-leave-active {
-  transition: all 0.3s ease;
-  overflow: hidden;
+.status-label {
+  margin-left: 12px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
-.slide-enter-from,
-.slide-leave-to {
-  opacity: 0;
-  max-height: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
-
-.slide-enter-to,
-.slide-leave-from {
-  opacity: 1;
-  max-height: 1000px;
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

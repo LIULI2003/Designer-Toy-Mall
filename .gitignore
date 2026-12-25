@@ -29,7 +29,25 @@ Thumbs.db
 # Uploads (用户上传的文件)
 uploads/
 
+# Product images (大文件，使用时从数据库或CDN加载)
+frontend/public/productimages/
+
 # Temporary files
 *.tmp
 *.temp
 .cache/
+
+# Deployment (本地部署产物与离线安装包，不进仓库)
+dist-package/
+deploy/payload/
+.dryrun/
+
+# AI 生成素材与三维模型源文件（运行时只用 frontend/public/models/lulu.glb 轻量版）
+generated-images/
+generated-models/
+
+# Agent 工作区与本地工具产物
+.workbuddy/
+.openidea/
+resume-output/
+*.miora

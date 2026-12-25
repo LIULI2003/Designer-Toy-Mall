@@ -34,6 +34,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/auth/register",
                         "/api/admin/auth/login",
                         "/api/seller/auth/login",
+                        "/api/upload",
                         "/api/products",
                         "/api/products/*",
                         "/api/products/hot",
@@ -46,7 +47,17 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/favorite/check",
                         "/api/sellers",
                         "/api/sellers/*",
-                        "/api/sellers/*/products"
+                        "/api/sellers/*/products",
+                        "/api/seller-applications",
+                        "/api/seller-applications/my",
+                        "/api/seller-applications/status/*",
+                        "/api/warehouses",
+                        "/api/warehouses/*",
+                        "/api/ai/search",
+                        "/api/ai/image-search",
+                        "/api/ai/capabilities",
+                        "/api/ai/chat",
+                        "/api/ai/chat/status"
                 );
     }
 

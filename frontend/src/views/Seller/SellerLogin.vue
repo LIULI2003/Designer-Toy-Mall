@@ -86,11 +86,76 @@
             <el-icon><Plus /></el-icon>
             <span>申请成为商家</span>
           </a>
+          <span class="divider">|</span>
+          <a class="link" @click="openStatusDialog">
+            <el-icon><Document /></el-icon>
+            <span>查看申请状态</span>
+          </a>
         </div>
       </div>
     </div>
 
     <SellerApplicationDialog ref="applicationDialogRef" @success="handleApplicationSuccess" />
+
+    <el-dialog
+      v-model="statusDialogVisible"
+      title="查看申请状态"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="statusForm" label-width="100px">
+        <el-form-item label="申请用户名">
+          <el-input v-model="statusForm.username" placeholder="请输入申请时的用户名" />
+        </el-form-item>
+      </el-form>
+      <el-button type="primary" @click="checkApplicationStatus" style="width: 100%;">
+        查询状态
+      </el-button>
+
+      <div v-if="currentApplication" class="application-status">
+        <div class="status-header">
+          <span class="status-title">申请信息</span>
+          <el-tag :type="getStatusType(currentApplication.status)">
+            {{ getStatusText(currentApplication.status) }}
+          </el-tag>
+        </div>
+        <div class="status-item">
+          <span class="label">商家名称：</span>
+          <span class="value">{{ currentApplication.sellerName }}</span>
+        </div>
+        <div class="status-item">
+          <span class="label">品牌名称：</span>
+          <span class="value">{{ currentApplication.brandName }}</span>
+        </div>
+        <div class="status-item">
+          <span class="label">联系电话：</span>
+          <span class="value">{{ currentApplication.phone }}</span>
+        </div>
+        <div class="status-item">
+          <span class="label">邮箱：</span>
+          <span class="value">{{ currentApplication.email || '-' }}</span>
+        </div>
+        <div class="status-item">
+          <span class="label">申请时间：</span>
+          <span class="value">{{ formatDate(currentApplication.createdAt) }}</span>
+        </div>
+        <div v-if="currentApplication.rejectReason" class="status-item reject-reason">
+          <span class="label">拒绝原因：</span>
+          <span class="value">{{ currentApplication.rejectReason }}</span>
+        </div>
+        <div v-if="currentApplication.status === 'APPROVED'" class="status-hint">
+          <el-icon><CircleCheck /></el-icon>
+          您的申请已通过！
+          <div v-if="currentApplication.password" class="password-hint">
+            <span>登录用户名：</span><strong>{{ currentApplication.username }}</strong>
+            <span>登录密码：</span><strong>{{ currentApplication.password }}</strong>
+          </div>
+        </div>
+      </div>
+      <div v-else-if="hasSearched && !currentApplication" class="no-application">
+        未找到该用户名的申请记录
+      </div>
+    </el-dialog>
 
     <div class="bg-gradient"></div>
     <div class="bg-glow bg-glow-1"></div>
@@ -101,19 +166,27 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { User, Lock, Loading, Goods, Document, DataAnalysis, ArrowLeft, Plus } from '@element-plus/icons-vue'
+import { User, Lock, Loading, Goods, Document, DataAnalysis, ArrowLeft, Plus, CircleCheck } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import SellerApplicationDialog from '@/components/SellerApplicationDialog.vue'
+import { getSellerApplicationByUsername } from '@/api/sellerApplication'
 
 const router = useRouter()
 const loginFormRef = ref(null)
 const applicationDialogRef = ref(null)
 const loading = ref(false)
 const loginError = ref('')
+const statusDialogVisible = ref(false)
+const hasSearched = ref(false)
+const currentApplication = ref(null)
 
 const loginForm = reactive({
   username: '',
   password: ''
+})
+
+const statusForm = reactive({
+  username: ''
 })
 
 const rules = {
@@ -164,6 +237,51 @@ const openApplicationDialog = () => {
 
 const handleApplicationSuccess = () => {
   console.log('申请提交成功')
+}
+
+const openStatusDialog = () => {
+  statusDialogVisible.value = true
+  hasSearched.value = false
+  currentApplication.value = null
+  statusForm.username = ''
+}
+
+const checkApplicationStatus = async () => {
+  if (!statusForm.username) {
+    return
+  }
+  hasSearched.value = true
+  try {
+    const res = await getSellerApplicationByUsername(statusForm.username)
+    currentApplication.value = res.data
+  } catch (e) {
+    console.error('查询申请状态失败:', e)
+    currentApplication.value = null
+  }
+}
+
+const getStatusText = (status) => {
+  const statusMap = {
+    'PENDING': '待审核',
+    'APPROVED': '已通过',
+    'REJECTED': '已拒绝'
+  }
+  return statusMap[status] || status
+}
+
+const getStatusType = (status) => {
+  const typeMap = {
+    'PENDING': 'warning',
+    'APPROVED': 'success',
+    'REJECTED': 'danger'
+  }
+  return typeMap[status] || 'info'
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '-'
+  const date = new Date(dateStr)
+  return date.toLocaleString('zh-CN')
 }
 </script>
 
@@ -441,11 +559,14 @@ const handleApplicationSuccess = () => {
 
 .btn-primary {
   background: var(--color-text-primary);
+  border: 2px solid var(--color-text-primary);
   color: var(--color-bg-primary);
+  outline: none;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
+  background: #333;
+  border-color: #333;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
   transform: translateY(-2px);
 }
@@ -528,5 +649,97 @@ const handleApplicationSuccess = () => {
   .form-header h2 {
     font-size: 24px;
   }
+}
+
+.application-status {
+  margin-top: 24px;
+  padding: 20px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+}
+
+.status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.status-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.status-item {
+  display: flex;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.status-item .label {
+  color: var(--color-text-tertiary);
+  min-width: 90px;
+}
+
+.status-item .value {
+  color: var(--color-text-primary);
+  flex: 1;
+}
+
+.status-item.reject-reason {
+  padding: 12px;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: var(--radius-md);
+  margin-top: 12px;
+}
+
+.status-item.reject-reason .label {
+  color: #ef4444;
+}
+
+.status-hint {
+  margin-top: 16px;
+  padding: 16px;
+  background: rgba(34, 197, 94, 0.1);
+  border-radius: var(--radius-md);
+  color: #22c55e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+}
+
+.password-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  background: white;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  width: 100%;
+  text-align: center;
+  color: var(--color-text-primary);
+}
+
+.password-hint span {
+  font-weight: 400;
+}
+
+.password-hint strong {
+  color: var(--color-primary);
+  font-size: 16px;
+  margin-left: 4px;
+}
+
+.no-application {
+  margin-top: 24px;
+  text-align: center;
+  color: var(--color-text-tertiary);
+  padding: 40px 0;
 }
 </style>

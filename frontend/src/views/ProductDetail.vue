@@ -285,10 +285,15 @@
           </div>
         </div>
 
-        <!-- Related Products -->
+        <!-- AI 智能推荐 -->
         <div class="related-section">
-          <h3 class="section-title">相关推荐</h3>
-          <div class="related-products">
+          <div class="related-header">
+            <h3 class="section-title">
+              <span class="ai-title-badge"><el-icon><MagicStick /></el-icon>AI 猜你喜欢</span>
+            </h3>
+            <span class="ai-recommend-reason" v-if="relatedReason">{{ relatedReason }}</span>
+          </div>
+          <div class="related-products" v-if="relatedProducts.length">
             <div 
               v-for="item in relatedProducts" 
               :key="item.id"
@@ -296,14 +301,22 @@
               @click="goToDetail(item.id)"
             >
               <div class="related-image">
-                <ProductImage :src="item.image" :alt="item.name" />
+                <ProductImage :src="item.mainImage || item.image" :alt="item.name" />
+                <div class="related-match" v-if="item.match">
+                  <el-progress :percentage="item.match" :stroke-width="4" :show-text="false" :color="aiMatchColor(item.match)" />
+                  <span>匹配 {{ item.match }}%</span>
+                </div>
               </div>
               <div class="related-info">
                 <h4 class="related-name">{{ item.name }}</h4>
+                <div class="related-reasons" v-if="item.reasons && item.reasons.length">
+                  <span v-for="(r, ri) in item.reasons.slice(0, 2)" :key="ri" class="ai-reason-tag">{{ r }}</span>
+                </div>
                 <div class="related-price">¥{{ item.price }}</div>
               </div>
             </div>
           </div>
+          <div class="related-empty" v-else>暂无推荐，看看全部商品吧</div>
         </div>
       </div>
     </main>
@@ -349,8 +362,9 @@
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, ElRate, ElAvatar, ElImage } from 'element-plus'
-import { ArrowLeft, ArrowRight, Collection, TrendCharts, Box, ShoppingCart, Document, Star, StarFilled, Warning, Message, Goods, Clock, Location, ChatLineRound, Loading, Shop, ChatDotRound, User, Delete } from '@element-plus/icons-vue'
+import { ArrowLeft, ArrowRight, Collection, TrendCharts, Box, ShoppingCart, Document, Star, StarFilled, Warning, Message, Goods, Clock, Location, ChatLineRound, Loading, Shop, ChatDotRound, User, Delete, MagicStick } from '@element-plus/icons-vue'
 import { getProductDetail } from '@/api/product'
+import { aiRelated } from '@/api/ai'
 import { addToCart } from '@/api/cart'
 import { addFavorite, deleteFavorite, checkFavorite } from '@/api/favorite'
 import { getSellerProducts } from '@/api/seller'
@@ -575,35 +589,30 @@ const formatDate = (date) => {
   return date.replace('T', ' ').substring(0, 16)
 }
 
-// 相关推荐商品（模拟数据）
-const relatedProducts = computed(() => {
-  return [
-    {
-      id: 2,
-      name: 'Molly美梦系列盲盒',
-      price: 69,
-      image: 'https://img.alicdn.com/bao/uploaded/i2/2206410632831/O1CN01MNY456789012_!!2206410632831.jpg'
-    },
-    {
-      id: 3,
-      name: '乐高星球大战千年隼75192',
-      price: 1699,
-      image: 'https://img.alicdn.com/bao/uploaded/i3/2206410632832/O1CN01LEGO789012345_!!2206410632832.jpg'
-    },
-    {
-      id: 4,
-      name: '乐高哈利波特霍格沃茨城堡71043',
-      price: 2099,
-      image: 'https://img.alicdn.com/bao/uploaded/i4/2206410632833/O1CN01HP678901234_!!2206410632833.jpg'
-    },
-    {
-      id: 5,
-      name: '泡泡玛特Skullpanda系列盲盒',
-      price: 59,
-      image: 'https://img.alicdn.com/bao/uploaded/i5/2206410632834/O1CN01SP567890123_!!2206410632834.jpg'
-    }
-  ]
-})
+// 相关推荐商品
+const relatedProducts = ref([])
+
+const relatedReason = ref('')
+
+const loadRelatedProducts = async () => {
+  if (!product.value) return
+  try {
+    const res = await aiRelated(product.value.id, 8)
+    const data = res.data || {}
+    relatedProducts.value = data.items || []
+    relatedReason.value = data.reason || ''
+  } catch (e) {
+    console.error('加载 AI 推荐失败:', e)
+    relatedProducts.value = []
+    relatedReason.value = ''
+  }
+}
+
+const aiMatchColor = (match) => {
+  if (match >= 80) return '#16a34a'
+  if (match >= 50) return '#d97706'
+  return '#9ca3af'
+}
 
 onMounted(async () => {
   window.scrollTo(0, 0)
@@ -623,6 +632,7 @@ onMounted(async () => {
     }
     loadSellerProducts()
     loadReviews()
+    loadRelatedProducts()
     // 记录浏览历史
     if (product.value) {
       addToBrowseHistory(product.value)
@@ -734,6 +744,8 @@ const handleBuyNow = async () => {
       }
     }
     sessionStorage.setItem('buyNowItem', JSON.stringify(buyNowItem))
+    // 标记是从商品详情页立即购买来的，记录商品ID
+    sessionStorage.setItem('buyFromProduct', product.value.id.toString())
     router.push('/order')
   } catch (e) {
     console.error(e)
@@ -750,7 +762,23 @@ const goBack = () => {
 }
 
 const handleBack = () => {
-  if (window.history.length > 1) {
+  // 检查是否是从订单页回来的
+  const isBackFromOrder = sessionStorage.getItem('justBackFromOrder') === 'true'
+  if (isBackFromOrder) {
+    // 从订单页回来的，清除标记，直接回首页或分类页
+    sessionStorage.removeItem('justBackFromOrder')
+    const categoryId1 = sessionStorage.getItem('products_categoryId1')
+    const categoryId2 = sessionStorage.getItem('products_categoryId2')
+    const keyword = sessionStorage.getItem('products_keyword')
+
+    let query = {}
+    if (categoryId1) query.categoryId1 = categoryId1
+    if (categoryId2) query.categoryId2 = categoryId2
+    if (keyword) query.keyword = keyword
+
+    router.replace({ name: 'Products', query })
+  } else if (window.history.length > 1) {
+    // 正常情况，返回上一页
     router.go(-1)
   } else {
     const categoryId1 = sessionStorage.getItem('products_categoryId1')
@@ -1851,6 +1879,80 @@ table {
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text-primary);
+}
+
+.related-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ai-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-title-badge .el-icon {
+  color: #6366f1;
+  font-size: 22px;
+}
+
+.ai-recommend-reason {
+  font-size: 12px;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  padding: 4px 12px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.related-match {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 10px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.related-match :deep(.el-progress) {
+  flex: 1;
+}
+
+.related-image {
+  position: relative;
+}
+
+.related-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px 0;
+}
+
+.ai-reason-tag {
+  font-size: 10px;
+  color: #059669;
+  background: rgba(16, 185, 129, 0.1);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.related-empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
 }
 
 /* Responsive */

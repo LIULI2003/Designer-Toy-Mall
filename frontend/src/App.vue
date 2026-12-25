@@ -1,8 +1,11 @@
 <template>
   <router-view />
+  <!-- 全局悬浮 AI 桌宠（对话式导购助手） -->
+  <AiChatPanel />
 </template>
 
 <script setup>
+import AiChatPanel from '@/components/AiChatPanel.vue'
 </script>
 
 <style>
@@ -30,6 +33,15 @@
   --color-accent: #1a1a1a;
   --color-accent-hover: #333333;
   
+  /* 功能色 - 用于状态提示 */
+  --color-primary: #409eff;
+  --color-primary-light: #66b1ff;
+  --color-primary-light-2: #ecf5ff;
+  --color-success: #67c23a;
+  --color-warning: #e6a23c;
+  --color-danger: #f56c6c;
+  --color-info: #909399;
+
   /* 焦点状态颜色 - 可访问性 */
   --color-focus-ring: rgba(26, 26, 26, 0.4);
   
@@ -212,11 +224,20 @@ body {
   --el-button-bg-color: var(--color-accent);
   --el-button-text-color: var(--color-bg-primary);
   --el-button-border-color: var(--color-accent);
-  --el-button-hover-bg-color: var(--color-accent-hover);
+  --el-button-hover-bg-color: #333;
   --el-button-hover-text-color: var(--color-bg-primary);
-  --el-button-hover-border-color: var(--color-accent-hover);
+  --el-button-hover-border-color: #333;
+  --el-button-active-bg-color: #222;
+  --el-button-active-border-color: #222;
   backdrop-filter: none;
   font-weight: 600;
+  border: 2px solid var(--color-accent);
+  outline: none;
+  box-shadow: none;
+}
+
+.el-button--primary:hover {
+  border: 2px solid #333;
 }
 
 .el-input {
@@ -293,12 +314,15 @@ body {
 .el-dropdown-menu {
   --el-dropdown-menuItem-hover-fill: var(--color-bg-glass-hover);
   --el-dropdown-menuItem-hover-color: var(--color-text-primary);
-  background-color: rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(32px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.6) !important;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08) !important;
-  border-radius: 16px !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  border-radius: 24px !important;
   overflow: hidden !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
   outline: none !important;
@@ -307,10 +331,20 @@ body {
   min-width: 180px !important;
 }
 
+.el-dropdown-menu__item {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 .el-dropdown-menu__item--divided {
-  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.05) !important;
   margin-top: 8px !important;
   padding-top: 14px !important;
+}
+
+.el-dropdown-menu__item--divided:before {
+  display: none !important;
 }
 
 .el-dropdown-menu .el-popper__arrow,
@@ -323,38 +357,44 @@ body {
 }
 
 .el-dropdown-menu__item {
-  border-radius: 10px !important;
+  border-radius: 12px !important;
 }
 
 .glass-dropdown-menu {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(32px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.6) !important;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15), 0 4px 12px rgba(0, 0, 0, 0.1) !important;
-  border-radius: 16px !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  border-radius: 24px !important;
   overflow: hidden !important;
-  padding: 8px !important;
+  padding: 12px !important;
 }
 
 .glass-dropdown-menu .el-dropdown-menu__item {
   color: var(--color-text-secondary) !important;
-  border-radius: 10px !important;
-  margin: 4px 6px !important;
-  padding: 12px 16px !important;
-  transition: all 0.2s ease !important;
+  border-radius: 14px !important;
+  margin: 2px 0 !important;
+  padding: 11px 14px !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .glass-dropdown-menu .el-dropdown-menu__item:hover {
   color: var(--color-text-primary) !important;
-  background-color: rgba(255, 255, 255, 0.6) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  background-color: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+  transform: translateX(2px) !important;
 }
 
 .glass-dropdown-menu .el-dropdown-menu__item--divided {
-  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
   margin-top: 8px !important;
   padding-top: 14px !important;
 }
@@ -364,27 +404,83 @@ body {
   display: none !important;
 }
 
+.glass-dropdown-menu .el-popper__arrow,
+.glass-dropdown-menu .el-popper__arrow::before {
+  display: none !important;
+}
+
+/* 彻底清除 popper 容器样式 */
+.el-popper,
+.el-popper.is-light,
+.el-popper__arrow {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+/* 消除 Element Plus dropdown popper 展开时的透明闪烁 */
+.el-fade-in-linear-enter-active,
+.el-fade-in-linear-leave-active {
+  transition: none !important;
+}
+
+.el-fade-in-linear-enter-from,
+.el-fade-in-linear-enter-to {
+  opacity: 1 !important;
+}
+
+.el-fade-in-linear-leave-to,
+.el-fade-in-linear-leave-from {
+  opacity: 1 !important;
+}
+
+.el-zoom-in-top-enter-active,
+.el-zoom-in-top-leave-active {
+  transition: none !important;
+}
+
+.el-zoom-in-top-enter-from,
+.el-zoom-in-top-enter-to {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.el-zoom-in-top-leave-to,
+.el-zoom-in-top-leave-from {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.el-popper__arrow {
+  display: none !important;
+}
+
 /* 修复下拉框圆角问题 */
 .el-popper {
-  border-radius: 16px !important;
+  border-radius: 24px !important;
   overflow: hidden !important;
 }
 
 .el-popper.is-light {
-  border-radius: 16px !important;
+  border-radius: 24px !important;
   overflow: hidden !important;
 }
 
 .glass-dropdown-menu {
-  border-radius: 16px !important;
+  border-radius: 24px !important;
   overflow: hidden !important;
 }
 
 .el-dropdown-menu__item {
   color: var(--color-text-secondary) !important;
-  border-radius: var(--radius-sm);
-  margin: 4px 8px;
-  padding: 10px 12px !important;
+  border-radius: 12px;
+  margin: 2px 0;
+  padding: 11px 14px !important;
   transition: all var(--transition-fast);
   position: relative;
   overflow: hidden;
@@ -392,13 +488,13 @@ body {
 
 .el-dropdown-menu__item:hover {
   color: var(--color-text-primary) !important;
-  background-color: rgba(255, 255, 255, 0.5) !important;
+  background-color: rgba(255, 255, 255, 0.65) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 
-    0 2px 8px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  transform: translateY(-1px);
+  transform: translateX(2px);
 }
 
 .el-dropdown-menu__item::before {

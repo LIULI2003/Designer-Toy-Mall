@@ -18,6 +18,10 @@ public class Product {
     private Integer stock;
     private String image;
     private String images;
+    @TableField(exist = false)
+    private String imageData;
+    @TableField(exist = false)
+    private String imagesData;
     private Long categoryId;
     private Boolean isHot;
     private Boolean isNew;

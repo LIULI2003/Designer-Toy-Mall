@@ -16,15 +16,7 @@
         </nav>
         
         <div class="user-actions">
-          <div class="search-box glass">
-            <el-icon class="search-icon"><Search /></el-icon>
-            <input 
-              v-model="keyword" 
-              type="text" 
-              placeholder="搜索商品" 
-              @keyup.enter="handleSearch"
-            />
-          </div>
+          <AiSearchPanel placeholder="试试：100元以内的国风手办、300元左右的盲盒" />
           
           <div class="cart-btn glass" @click="handleCartClick">
             <el-icon><ShoppingCart /></el-icon>
@@ -32,40 +24,53 @@
           </div>
           
           <template v-if="userStore.isLoggedIn()">
-            <el-dropdown trigger="hover" placement="bottom-end">
-              <div class="user-info glass">
+            <el-dropdown trigger="hover" placement="bottom-end" popper-class="liquid-dropdown-popper" :popper-options="{ modifiers: [{ name: 'offset', options: { offset: [112, 12] } }] }">
+              <div class="avatar-trigger glass">
                 <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                  <el-avatar :size="32" :src="userStore.userInfo.avatar" />
+                  <el-avatar :size="34" :src="userStore.userInfo.avatar" />
                 </el-badge>
-                <span class="username">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
-                <el-icon><ArrowDown /></el-icon>
               </div>
               <template #dropdown>
-                <el-dropdown-menu class="glass-dropdown-menu">
-                  <el-dropdown-item @click="goToMessages">
-                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                      <span><el-icon><ChatDotRound /></el-icon>我的消息</span>
-                    </el-badge>
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/orders')">
-                    <el-icon><ShoppingBag /></el-icon>我的订单
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/after-sales')">
-                    <el-icon><Service /></el-icon>售后服务
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/favorite')">
-                    <el-icon><Star /></el-icon>我的收藏
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/address')">
-                    <el-icon><Location /></el-icon>地址管理
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/profile')">
-                    <el-icon><User /></el-icon>个人中心
-                  </el-dropdown-item>
-                  <el-dropdown-item divided @click="handleLogout">
-                    <el-icon><SwitchButton /></el-icon>退出登录
-                  </el-dropdown-item>
-                </el-dropdown-menu>
+                <div class="liquid-dropdown">
+                  <div class="dropdown-user-capsule">
+                    <el-avatar :size="44" :src="userStore.userInfo.avatar" />
+                    <div class="dropdown-user-info">
+                      <span class="dropdown-user-name">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
+                      <span class="dropdown-user-email">{{ userStore.userInfo.email || '' }}</span>
+                    </div>
+                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99" class="dropdown-badge" />
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item" @click="goToMessages">
+                    <el-icon><ChatDotRound /></el-icon>
+                    <span>我的消息</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/orders')">
+                    <el-icon><ShoppingBag /></el-icon>
+                    <span>我的订单</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/after-sales')">
+                    <el-icon><Service /></el-icon>
+                    <span>售后服务</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/favorite')">
+                    <el-icon><Star /></el-icon>
+                    <span>我的收藏</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/address')">
+                    <el-icon><Location /></el-icon>
+                    <span>地址管理</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/profile')">
+                    <el-icon><User /></el-icon>
+                    <span>个人中心</span>
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item dropdown-menu-item--danger" @click="handleLogout">
+                    <el-icon><SwitchButton /></el-icon>
+                    <span>退出登录</span>
+                  </div>
+                </div>
               </template>
             </el-dropdown>
           </template>
@@ -83,7 +88,7 @@
     <main class="main">
       <div class="container main-content">
         <!-- Sidebar -->
-        <aside class="filter-sidebar glass-card">
+        <aside class="filter-sidebar">
           <div class="filter-section">
             <div class="filter-title">
               <el-icon><Grid /></el-icon>
@@ -166,6 +171,9 @@
                 @keyup.enter="handleSearch"
               />
               <button class="search-btn" @click="handleSearch">搜索</button>
+              <button class="search-ai-btn" @click="showAiPanel = true" title="AI 智能搜索">
+                <el-icon><MagicStick /></el-icon> AI
+              </button>
             </div>
             
             <el-select v-model="sortBy" placeholder="排序" @change="loadProducts" class="sort-select">
@@ -174,6 +182,11 @@
               <el-option label="价格从低到高" value="price_asc" />
               <el-option label="价格从高到低" value="price_desc" />
             </el-select>
+          </div>
+
+          <!-- AI 智能搜索（由筛选栏 AI 按钮展开） -->
+          <div class="ai-panel-wrap" v-if="showAiPanel">
+            <AiSearchPanel :default-expanded="true" placeholder="用一句话描述想找的商品，如：100元以内的国风手办" />
           </div>
 
           <div class="products-grid" v-if="productList.length > 0">
@@ -190,13 +203,15 @@
                 </div>
               </div>
               <div class="product-info">
+                <div class="product-brand" v-if="product.brand">{{ product.brand }}</div>
+                <div class="product-seller" v-if="product.sellerName">{{ product.sellerName }}</div>
                 <h3 class="product-name">{{ product.name }}</h3>
                 <div class="product-description" v-if="product.description">{{ product.description }}</div>
                 <div class="product-footer">
                   <span class="product-price">¥{{ product.price }}</span>
                   <span class="product-sales">
                     <el-icon><TrendCharts /></el-icon>
-                    {{ product.sales || 0 }}
+                    {{ product.sales || product.salesCount || 0 }}
                   </span>
                 </div>
               </div>
@@ -229,7 +244,7 @@
             v-model:current-page="pageNum"
             v-model:page-size="pageSize"
             :total="total"
-            :page-sizes="[12, 24, 48]"
+            :page-sizes="[40, 80, 120]"
             layout="total, sizes, prev, pager, next"
             @current-change="loadProducts"
             @size-change="loadProducts"
@@ -238,19 +253,68 @@
         </div>
       </div>
     </main>
+
+    <!-- Back to Top Button - Desktop Pet Style -->
+    <div 
+      class="back-to-top"
+      :class="{ 'visible': showBackToTop }"
+      @click="scrollToTop"
+      @mouseenter="showPetTip = true"
+      @mouseleave="showPetTip = false"
+    >
+      <!-- 提示气泡 -->
+      <div class="pet-tip" :class="{ 'visible': showPetTip }">
+        <span>点击回到顶端~</span>
+      </div>
+      
+      <!-- 桌宠身体 -->
+      <div class="pet-body glass">
+        <!-- 耳朵 -->
+        <div class="pet-ear ear-left"></div>
+        <div class="pet-ear ear-right"></div>
+        
+        <!-- 脸部 -->
+        <div class="pet-face">
+          <!-- 眼睛 -->
+          <div class="pet-eye eye-left">
+            <div class="pupil"></div>
+          </div>
+          <div class="pet-eye eye-right">
+            <div class="pupil"></div>
+          </div>
+          
+          <!-- 腮红 -->
+          <div class="pet-blush blush-left"></div>
+          <div class="pet-blush blush-right"></div>
+          
+          <!-- 嘴巴 -->
+          <div class="pet-mouth"></div>
+        </div>
+        
+        <!-- 小旗子 -->
+        <div class="pet-flag">
+          <div class="flag-pole"></div>
+          <div class="flag-content">TOP</div>
+        </div>
+      </div>
+      
+      <!-- 阴影 -->
+      <div class="pet-shadow"></div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ShoppingCart, Search, ArrowDown, ShoppingBag, Star, Location, User, SwitchButton, ArrowRight, Warning, Service, TrendCharts, Grid, ChatDotRound } from '@element-plus/icons-vue'
+import { ShoppingCart, Search, ArrowDown, ShoppingBag, Star, Location, User, SwitchButton, ArrowRight, Warning, Service, TrendCharts, Grid, ChatDotRound, ArrowUp, MagicStick } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { getTreeCategories } from '@/api/category'
 import { getProductList, getHotProducts } from '@/api/product'
 import { getCartList } from '@/api/cart'
 import { getOrderList } from '@/api/order'
 import ProductImage from '@/components/ProductImage.vue'
+import AiSearchPanel from '@/components/AiSearchPanel.vue'
 import request from '@/utils/request'
 
 const router = useRouter()
@@ -263,7 +327,7 @@ const hotProducts = ref([])
 const keyword = ref('')
 const sortBy = ref('')
 const pageNum = ref(1)
-const pageSize = ref(12)
+const pageSize = ref(40)
 const total = ref(0)
 const categoryId1 = ref(null)
 const categoryId2 = ref(null)
@@ -273,6 +337,9 @@ const pendingShipCount = ref(0)
 const unreadMessageCount = ref(0)
 const showLoginDialog = ref(false)
 const loading = ref(false)
+const showBackToTop = ref(false)
+const showPetTip = ref(false)
+const showAiPanel = ref(false)
 
 const loadUnreadMessageCount = async () => {
   try {
@@ -291,10 +358,6 @@ const goToMessages = () => {
 }
 
 onMounted(async () => {
-  console.log('开始加载页面...')
-  console.log('localStorage 中的 token:', localStorage.getItem('token'))
-  console.log('localStorage 中的 userInfo:', localStorage.getItem('userInfo'))
-
   await loadCategories()
   await loadHotProducts()
   categoryId1.value = route.query.categoryId1 ? parseInt(route.query.categoryId1) : null
@@ -305,33 +368,30 @@ onMounted(async () => {
   if (route.query.sortBy) {
     sortBy.value = route.query.sortBy
   }
-  await loadProducts()
+  // 如果有选中的父分类，始终展开它
   if (categoryId1.value) {
-    expandedCategories.value.push(categoryId1.value)
+    expandedCategories.value = [categoryId1.value]
   }
+  await loadProducts()
   
-  console.log('检查用户登录状态:', userStore.isLoggedIn())
-  console.log('用户令牌:', userStore.token)
   if (userStore.isLoggedIn()) {
-    console.log('用户已登录，加载购物车和订单数量...')
-    console.log('开始调用 loadCartCount()')
     await loadCartCount()
-    console.log('开始调用 loadPendingShipCount()')
     await loadPendingShipCount()
-    console.log('loadPendingShipCount() 调用完成')
     await loadUnreadMessageCount()
-  } else {
-    console.log('用户未登录，跳过加载购物车和订单数量...')
   }
+
+  window.addEventListener('scroll', handleScroll)
+})
+
+onUnmounted(() => {
+  // 移除滚动监听
+  window.removeEventListener('scroll', handleScroll)
 })
 
 const loadCategories = async () => {
   try {
-    console.log('开始加载分类...')
     const res = await getTreeCategories()
-    console.log('分类API响应:', res)
     categories.value = res.data || []
-    console.log('最终分类数据:', categories.value)
   } catch (e) {
     console.error('加载分类失败:', e)
     console.error('错误详情:', e.response)
@@ -388,29 +448,13 @@ const loadCartCount = async () => {
 }
 
 const loadPendingShipCount = async () => {
-  console.log('开始加载待发货订单数量...')
   try {
-    console.log('调用 getOrderList 之前')
     const res = await getOrderList({ status: 'CONFIRMED' })
-    console.log('调用 getOrderList 之后，响应:', res)
     if (res && res.code === 200 && res.data) {
-      console.log('响应数据:', res.data)
-      console.log('待发货订单数量:', res.data.total)
       pendingShipCount.value = res.data.total
-      console.log('设置 pendingShipCount 为:', pendingShipCount.value)
-      console.log('pendingShipCount.value > 0:', pendingShipCount.value > 0)
-    } else {
-      console.error('响应格式不正确:', res)
     }
   } catch (e) {
     console.error('加载待发货订单数量失败:', e)
-    if (e.response) {
-      console.error('错误响应:', e.response)
-      console.error('错误状态码:', e.response.status)
-      console.error('错误消息:', e.response.data?.message)
-    } else if (e.message) {
-      console.error('错误消息:', e.message)
-    }
   }
 }
 
@@ -428,7 +472,12 @@ const handleMouseEnter = (category) => {
 }
 
 const handleMouseLeave = () => {
-  expandedCategories.value = []
+  // 如果有选中的父分类，保持展开状态
+  if (categoryId1.value) {
+    expandedCategories.value = [categoryId1.value]
+  } else {
+    expandedCategories.value = []
+  }
 }
 
 const toggleCategory = (category) => {
@@ -500,6 +549,17 @@ const goToHotProducts = () => {
   })
 }
 
+const handleScroll = () => {
+  showBackToTop.value = window.scrollY > 400
+}
+
+const scrollToTop = () => {
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  })
+}
+
 watch(
   () => route.query,
   (newQuery) => {
@@ -562,6 +622,8 @@ watch(
   gap: 12px;
   cursor: pointer;
   padding: 0 16px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .logo-text {
@@ -583,11 +645,14 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .nav-item {
   position: relative;
   padding: 10px 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-secondary);
@@ -627,6 +692,8 @@ watch(
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .search-box {
@@ -737,35 +804,243 @@ watch(
   margin-left: 4px;
 }
 
-.user-info {
+.avatar-trigger {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  border-radius: 30px;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.avatar-trigger:hover {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  transform: scale(1.05);
+}
+
+.avatar-trigger :deep(.el-avatar) {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+}
+
+.avatar-trigger :deep(.el-badge) {
+  display: flex;
+}
+
+/* 液态透明玻璃下拉框 */
+.liquid-dropdown-popper {
+  min-width: 280px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-popper__arrow {
+  display: none !important;
+}
+
+.liquid-dropdown-popper.el-popper,
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-dropdown-menu__wrapper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown {
+  width: 280px;
+  padding: 16px 12px 12px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 24px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  animation: liquidDropdownIn 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+  opacity: 1 !important;
+  will-change: backdrop-filter;
+  transform: translateZ(0);
+}
+
+.liquid-dropdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.8) 20%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0.8) 80%,
+    transparent 100%
+  );
+  border-radius: 24px 24px 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.liquid-dropdown::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    rgba(255, 255, 255, 0.3) 0%,
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes liquidDropdownIn {
+  from {
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-user-capsule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 12px;
+  border-radius: 24px;
   background: rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.5);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.user-info:hover {
-  background: rgba(255, 255, 255, 0.7);
-  border-color: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-  transform: translateY(-1px);
+.dropdown-user-capsule :deep(.el-avatar) {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-.username {
-  font-size: 14px;
-  font-weight: 500;
+.dropdown-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.dropdown-user-name {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--color-text-primary);
-  max-width: 80px;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dropdown-user-email {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-badge {
+  flex-shrink: 0;
+}
+
+.dropdown-divider {
+  height: 1px;
+  margin: 10px 4px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.06) 20%,
+    rgba(0, 0, 0, 0.08) 50%,
+    rgba(0, 0, 0, 0.06) 80%,
+    transparent 100%
+  );
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  margin: 2px 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item .el-icon {
+  font-size: 18px;
+  opacity: 0.7;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dropdown-menu-item:hover {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--color-text-primary);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transform: translateX(2px);
+}
+
+.dropdown-menu-item:hover .el-icon {
+  opacity: 1;
+}
+
+.dropdown-menu-item--danger {
+  color: #e5484d;
+}
+
+.dropdown-menu-item--danger:hover {
+  color: #dc2626;
+  background: rgba(229, 72, 77, 0.08);
 }
 
 .auth-buttons {
@@ -827,6 +1102,10 @@ watch(
   position: sticky;
   top: 96px;
   padding: 24px;
+  z-index: 5;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
 .filter-title {
@@ -835,10 +1114,10 @@ watch(
   gap: 8px;
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: #1f2937 !important;
   margin-bottom: 20px;
   padding-bottom: 12px;
-  border-bottom: 2px solid var(--color-primary-light);
+  border-bottom: 1px solid #f3f4f6;
 }
 
 .filter-section {
@@ -862,10 +1141,14 @@ watch(
 }
 
 .category-block {
-  background: var(--color-bg-glass);
+  background: white;
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow: visible;
   transition: all var(--transition-base);
+  position: relative;
+  z-index: 10;
+  border: 1px solid #e5e7eb;
+  min-height: 50px;
 }
 
 .category-block:hover {
@@ -879,13 +1162,15 @@ watch(
   padding: 14px 16px;
   cursor: pointer;
   transition: all var(--transition-base);
+  min-height: 50px;
 }
 
 .category-text {
   font-size: 15px;
   font-weight: 500;
-  color: var(--color-text-secondary);
+  color: #1f2937 !important;
   transition: color var(--transition-fast);
+  display: block;
 }
 
 .category-badge {
@@ -919,7 +1204,7 @@ watch(
 .subcategory-grid {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--transition-slow);
+  transition: grid-template-rows 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
 }
 
@@ -934,11 +1219,11 @@ watch(
 .subcategory-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 12px 12px;
+  gap: 8px;
+  padding: 16px;
   opacity: 0;
   transform: translateY(-8px);
-  transition: all var(--transition-base);
+  transition: opacity 0.4s ease 0.1s, transform 0.4s cubic-bezier(0.4, 0, 0.2, 1) 0.1s;
 }
 
 .subcategory-grid.expanded .subcategory-tags {
@@ -947,17 +1232,26 @@ watch(
 }
 
 .subcategory-tag {
-  padding: 8px 16px;
+  padding: 10px 18px;
   background: white;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 400;
   color: #6b7280;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  position: relative;
+  z-index: 20;
 }
+
+.subcategory-tag:nth-child(1) { transition-delay: 0.15s; }
+.subcategory-tag:nth-child(2) { transition-delay: 0.2s; }
+.subcategory-tag:nth-child(3) { transition-delay: 0.25s; }
+.subcategory-tag:nth-child(4) { transition-delay: 0.3s; }
+.subcategory-tag:nth-child(5) { transition-delay: 0.35s; }
+.subcategory-tag:nth-child(6) { transition-delay: 0.4s; }
 
 .subcategory-tag:hover {
   background: white;
@@ -1135,11 +1429,42 @@ watch(
   width: 160px;
 }
 
+.search-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.search-ai-btn:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+
+.ai-panel-wrap {
+  margin-bottom: 20px;
+}
+
+.ai-panel-wrap :deep(.ai-search-panel) {
+  max-width: none;
+  flex: none;
+  width: 100%;
+}
+
 /* Products Grid */
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
   margin-bottom: 40px;
 }
 
@@ -1205,6 +1530,22 @@ watch(
 
 .product-info {
   padding: 16px 20px;
+}
+
+.product-brand {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.product-seller {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
 }
 
 .product-name {
@@ -1297,8 +1638,8 @@ watch(
 
 .skeleton-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
 }
 
 .skeleton-card {
@@ -1353,7 +1694,17 @@ watch(
 }
 
 /* Responsive */
-@media (max-width: 1200px) {
+@media (max-width: 1400px) {
+  .products-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .skeleton-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 992px) {
   .products-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1375,14 +1726,6 @@ watch(
 
   .filter-sidebar {
     display: none;
-  }
-
-  .products-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .skeleton-grid {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -1420,6 +1763,319 @@ watch(
 
   .skeleton-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Back to Top Button - Desktop Pet Style */
+.back-to-top {
+  position: fixed;
+  right: 40px;
+  bottom: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  z-index: 100;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(30px);
+  transition: all var(--transition-base);
+}
+
+.back-to-top.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* 提示气泡 */
+.pet-tip {
+  position: absolute;
+  bottom: 100%;
+  right: 50%;
+  transform: translateX(50%) translateY(10px);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 8px 16px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.pet-tip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(50%) translateY(0);
+}
+
+.pet-tip::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid rgba(255, 255, 255, 0.95);
+}
+
+/* 桌宠身体 */
+.pet-body {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  transition: all var(--transition-fast);
+  animation: petBounce 2s ease-in-out infinite;
+}
+
+.back-to-top:hover .pet-body {
+  transform: scale(1.1);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+  animation-play-state: paused;
+}
+
+/* 耳朵 */
+.pet-ear {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--color-text-primary);
+  border-radius: 50% 50% 0 0;
+  top: -8px;
+}
+
+.ear-left {
+  left: 12px;
+  transform: rotate(-20deg);
+}
+
+.ear-right {
+  right: 12px;
+  transform: rotate(20deg);
+}
+
+/* 脸部 */
+.pet-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* 眼睛 */
+.pet-eye {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--color-text-primary);
+  border-radius: 50%;
+  top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eye-left {
+  left: 18px;
+}
+
+.eye-right {
+  right: 18px;
+}
+
+.pupil {
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 50%;
+  margin-left: 2px;
+  animation: blink 4s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 90%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* 腮红 */
+.pet-blush {
+  position: absolute;
+  width: 10px;
+  height: 6px;
+  background: rgba(255, 182, 193, 0.8);
+  border-radius: 50%;
+  top: 38px;
+}
+
+.blush-left {
+  left: 8px;
+}
+
+.blush-right {
+  right: 8px;
+}
+
+/* 嘴巴 */
+.pet-mouth {
+  position: absolute;
+  width: 16px;
+  height: 8px;
+  border: 2px solid var(--color-text-primary);
+  border-top: none;
+  border-radius: 0 0 16px 16px;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* 小旗子 */
+.pet-flag {
+  position: absolute;
+  top: -25px;
+  right: 5px;
+  display: flex;
+  align-items: flex-end;
+  transform-origin: bottom center;
+  animation: flagWave 1.5s ease-in-out infinite;
+}
+
+@keyframes flagWave {
+  0%, 100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+.flag-pole {
+  width: 2px;
+  height: 25px;
+  background: var(--color-text-tertiary);
+}
+
+.flag-content {
+  width: 20px;
+  height: 14px;
+  background: var(--color-text-primary);
+  color: white;
+  font-size: 8px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px 4px 4px 2px;
+  margin-left: -1px;
+}
+
+/* 阴影 */
+.pet-shadow {
+  width: 50px;
+  height: 12px;
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 50%;
+  margin-top: 8px;
+  filter: blur(4px);
+  animation: shadowBounce 2s ease-in-out infinite;
+}
+
+@keyframes petBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shadowBounce {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scaleX(0.8);
+    opacity: 0.15;
+  }
+}
+
+@media (max-width: 992px) {
+  .back-to-top {
+    right: 30px;
+    bottom: 240px;
+  }
+  
+  .pet-body {
+    width: 60px;
+    height: 60px;
+  }
+  
+  .pet-eye {
+    width: 12px;
+    height: 12px;
+    top: 18px;
+  }
+  
+  .eye-left {
+    left: 15px;
+  }
+  
+  .eye-right {
+    right: 15px;
+  }
+  
+  .pet-blush {
+    width: 8px;
+    height: 5px;
+    top: 32px;
+  }
+  
+  .pet-mouth {
+    width: 14px;
+    height: 7px;
+    top: 34px;
+  }
+  
+  .pet-ear {
+    width: 16px;
+    height: 16px;
+    top: -6px;
+  }
+}
+
+@media (max-width: 576px) {
+  .back-to-top {
+    right: 20px;
+    bottom: 200px;
+  }
+  
+  .pet-body {
+    width: 52px;
+    height: 52px;
+  }
+  
+  .pet-tip {
+    font-size: 12px;
+    padding: 6px 12px;
   }
 }
 </style>

@@ -25,6 +25,10 @@ public class JwtInterceptor implements HandlerInterceptor {
         String token = request.getHeader("Authorization");
         
         if (token == null || !token.startsWith("Bearer ")) {
+            // AI 接口允许匿名访问：没有 token 时直接放行，userId 保持为空
+            if (isOptionalAuth(request.getRequestURI())) {
+                return true;
+            }
             sendUnauthorized(response, "No token provided");
             return false;
         }
@@ -62,6 +66,12 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
     }
     
+    /** 可选登录的接口：带 token 时解析出 userId，不带 token 也允许访问 */
+    private boolean isOptionalAuth(String uri) {
+        if (uri == null) return false;
+        return uri.startsWith("/api/ai/recommend");
+    }
+
     private void sendUnauthorized(HttpServletResponse response, String message) throws Exception {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");

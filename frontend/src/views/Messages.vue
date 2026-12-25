@@ -532,6 +532,20 @@ const loadHistory = async () => {
     })
     if (res.data && res.data.messages) {
       messages.value = res.data.messages.map(msg => {
+        // 优先使用后端返回的订单数据
+        if (msg.orderData) {
+          const orderData = msg.orderData
+          return {
+            ...msg,
+            isMine: msg.senderType === 'USER',
+            type: 'order',
+            orderNo: orderData.orderNo,
+            orderStatus: orderData.orderStatus,
+            payAmount: orderData.payAmount,
+            orderItems: orderData.orderItems || []
+          }
+        }
+        // 后备方案：使用 localStorage 缓存
         const isOrderMsg = msg.content && msg.content.startsWith('【订单咨询】订单号：')
         if (isOrderMsg) {
           const orderNoMatch = msg.content.match(/订单号：([A-Z0-9]+)/)

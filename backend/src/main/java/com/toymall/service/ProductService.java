@@ -24,6 +24,8 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
     private final CategoryService categoryService;
     private final SellerMapper sellerMapper;
     private final ProductCacheService productCacheService;
+    private final AiSearchService aiSearchService;
+    private final ProductKnowledgeBaseService knowledgeBaseService;
 
     public IPage<Product> getProductList(Integer page, Integer size, String keyword, Long categoryId1, Long categoryId2, String sortBy) {
         Page<Product> pageParam = new Page<>(page, size);
@@ -60,7 +62,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         }
 
         IPage<Product> result = baseMapper.selectPage(pageParam, wrapper);
-        result.getRecords().forEach(p -> p.setMainImage(p.getImage()));
+        result.getRecords().forEach(p -> {
+            p.setMainImage(p.getImage());
+            fillSellerAndBrandInfo(p);
+        });
         return result;
     }
     
@@ -75,16 +80,24 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
             throw new BusinessException("商品不存在");
         }
         product.setMainImage(product.getImage());
+        fillSellerAndBrandInfo(product);
+
+        productCacheService.setProductDetail(id, product);
+        return product;
+    }
+
+    private void fillSellerAndBrandInfo(Product product) {
         if (product.getSellerId() != null) {
             Seller seller = sellerMapper.selectById(product.getSellerId());
             if (seller != null) {
                 product.setSellerName(seller.getSellerName());
                 product.setSellerAvatar(seller.getLogo());
+                String brandName = StringUtils.hasText(seller.getBrandName()) 
+                    ? seller.getBrandName() 
+                    : seller.getSellerName();
+                product.setBrand(brandName);
             }
         }
-
-        productCacheService.setProductDetail(id, product);
-        return product;
     }
     
     public List<Product> getHotProducts(Integer limit) {
@@ -99,7 +112,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         wrapper.orderByDesc(Product::getSalesCount);
         wrapper.last("LIMIT " + limit);
         List<Product> list = baseMapper.selectList(wrapper);
-        list.forEach(p -> p.setMainImage(p.getImage()));
+        list.forEach(p -> {
+            p.setMainImage(p.getImage());
+            fillSellerAndBrandInfo(p);
+        });
 
         if (!list.isEmpty()) {
             productCacheService.setHotProducts(list);
@@ -119,7 +135,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         wrapper.orderByDesc(Product::getCreatedAt);
         wrapper.last("LIMIT " + limit);
         List<Product> list = baseMapper.selectList(wrapper);
-        list.forEach(p -> p.setMainImage(p.getImage()));
+        list.forEach(p -> {
+            p.setMainImage(p.getImage());
+            fillSellerAndBrandInfo(p);
+        });
 
         if (!list.isEmpty()) {
             productCacheService.setNewProducts(list);
@@ -139,7 +158,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         wrapper.orderByDesc(Product::getSalesCount);
         wrapper.last("LIMIT " + limit);
         List<Product> list = baseMapper.selectList(wrapper);
-        list.forEach(p -> p.setMainImage(p.getImage()));
+        list.forEach(p -> {
+            p.setMainImage(p.getImage());
+            fillSellerAndBrandInfo(p);
+        });
 
         if (!list.isEmpty()) {
             productCacheService.setRecommendProducts(list);
@@ -148,8 +170,16 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
     }
     
     public Product createProduct(Product product) {
+        syncBrandWithSeller(product);
+        // 兼容mainImage和image两个字段
+        if (product.getMainImage() != null) {
+            product.setImage(product.getMainImage());
+        }
         baseMapper.insert(product);
+        product.setMainImage(product.getImage());
         productCacheService.evictAllProductCaches();
+        aiSearchService.evictIndex();
+        knowledgeBaseService.rebuild();
         return product;
     }
     
@@ -174,7 +204,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         if (product.getStock() != null) {
             existing.setStock(product.getStock());
         }
-        if (StringUtils.hasText(product.getImage())) {
+        // 兼容mainImage和image两个字段
+        if (StringUtils.hasText(product.getMainImage())) {
+            existing.setImage(product.getMainImage());
+        } else if (StringUtils.hasText(product.getImage())) {
             existing.setImage(product.getImage());
         }
         if (StringUtils.hasText(product.getImages())) {
@@ -195,14 +228,31 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         if (product.getStatus() != null) {
             existing.setStatus(product.getStatus());
         }
-        if (StringUtils.hasText(product.getBrand())) {
-            existing.setBrand(product.getBrand());
+        if (product.getSellerId() != null) {
+            existing.setSellerId(product.getSellerId());
         }
 
+        syncBrandWithSeller(existing);
+
         baseMapper.updateById(existing);
+        existing.setMainImage(existing.getImage());
         productCacheService.evictAllProductCaches();
+        aiSearchService.evictIndex();
+        knowledgeBaseService.rebuild();
         productCacheService.evictProductDetail(id);
         return existing;
+    }
+
+    private void syncBrandWithSeller(Product product) {
+        if (product.getSellerId() != null) {
+            Seller seller = sellerMapper.selectById(product.getSellerId());
+            if (seller != null) {
+                String brandName = StringUtils.hasText(seller.getBrandName()) 
+                    ? seller.getBrandName() 
+                    : seller.getSellerName();
+                product.setBrand(brandName);
+            }
+        }
     }
     
     public void deleteProduct(Long id) {
@@ -212,6 +262,8 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
         }
         baseMapper.deleteById(id);
         productCacheService.evictAllProductCaches();
+        aiSearchService.evictIndex();
+        knowledgeBaseService.rebuild();
         productCacheService.evictProductDetail(id);
     }
     
@@ -248,5 +300,31 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> {
     
     public Product getById(Long id) {
         return baseMapper.selectById(id);
+    }
+
+    public List<Product> getRelatedProducts(Long productId, int limit) {
+        Product product = baseMapper.selectById(productId);
+        if (product == null) {
+            return List.of();
+        }
+
+        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Product::getStatus, true);
+        wrapper.ne(Product::getId, productId);
+        
+        if (product.getCategoryId() != null) {
+            wrapper.eq(Product::getCategoryId, product.getCategoryId());
+        }
+        
+        wrapper.orderByDesc(Product::getSalesCount);
+        wrapper.last("LIMIT " + limit);
+        
+        List<Product> list = baseMapper.selectList(wrapper);
+        list.forEach(p -> {
+            p.setMainImage(p.getImage());
+            fillSellerAndBrandInfo(p);
+        });
+        
+        return list;
     }
 }

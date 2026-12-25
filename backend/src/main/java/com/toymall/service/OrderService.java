@@ -26,6 +26,8 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
     private final ProductMapper productMapper;
     private final AddressMapper addressMapper;
     private final UserMapper userMapper;
+    private final WarehouseAddressService warehouseAddressService;
+    private final TrackingGeneratorService trackingGeneratorService;
     
     @Transactional
     public Order createOrder(Long userId, Long addressId, String remark) {
@@ -78,7 +80,6 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
             totalAmount = totalAmount.add(itemTotal);
 
             product.setStock(product.getStock() - quantity);
-            product.setSalesCount(product.getSalesCount() + quantity);
             productMapper.updateById(product);
         }
 
@@ -145,7 +146,6 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
             totalAmount = totalAmount.add(itemTotal);
 
             product.setStock(product.getStock() - cart.getQuantity());
-            product.setSalesCount(product.getSalesCount() + cart.getQuantity());
             productMapper.updateById(product);
         }
 
@@ -223,7 +223,7 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
             throw new BusinessException("订单不存在");
         }
         
-        if (!"PENDING".equals(order.getOrderStatus())) {
+        if (!"PENDING".equals(order.getOrderStatus()) && !"CONFIRMED".equals(order.getOrderStatus())) {
             throw new BusinessException("订单无法取消");
         }
         
@@ -238,7 +238,10 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
             Product product = productMapper.selectById(item.getProductId());
             if (product != null) {
                 product.setStock(product.getStock() + item.getQuantity());
-                product.setSalesCount(product.getSalesCount() - item.getQuantity());
+                // 只有已支付的订单取消时才减少销量
+                if ("PAID".equals(order.getPayStatus())) {
+                    product.setSalesCount(product.getSalesCount() - item.getQuantity());
+                }
                 productMapper.updateById(product);
             }
         }
@@ -262,6 +265,18 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
         order.setPayStatus("PAID");
         order.setOrderStatus("CONFIRMED");
         order.setPayTime(LocalDateTime.now());
+        
+        // 支付成功时才增加销量
+        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(OrderItem::getOrderId, orderId);
+        List<OrderItem> items = orderItemMapper.selectList(itemWrapper);
+        for (OrderItem item : items) {
+            Product product = productMapper.selectById(item.getProductId());
+            if (product != null) {
+                product.setSalesCount(product.getSalesCount() + item.getQuantity());
+                productMapper.updateById(product);
+            }
+        }
         
         baseMapper.updateById(order);
         return order;
@@ -342,7 +357,7 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
     }
     
     @Transactional
-    public Order deliveryOrder(Long orderId, String trackingNo, String trackingCompany) {
+    public Order deliveryOrder(Long orderId, String trackingNo, String trackingCompany, Long warehouseId) {
         Order order = baseMapper.selectById(orderId);
         if (order == null) {
             throw new BusinessException("订单不存在");
@@ -357,7 +372,23 @@ public class OrderService extends ServiceImpl<OrderMapper, Order> {
         order.setTrackingNo(trackingNo);
         order.setTrackingCompany(trackingCompany);
         
+        WarehouseAddress warehouse = null;
+        if (warehouseId != null) {
+            warehouse = warehouseAddressService.getWarehouseById(warehouseId);
+            if (warehouse != null) {
+                order.setWarehouseId(warehouseId);
+                order.setWarehouseName(warehouse.getName());
+                order.setWarehouseAddress(warehouse.getProvince() + warehouse.getCity() + warehouse.getAddress());
+            }
+        }
+        
         baseMapper.updateById(order);
+        
+        // 生成物流轨迹
+        if (warehouse != null) {
+            trackingGeneratorService.generateTracking(order, warehouse);
+        }
+        
         return order;
     }
     

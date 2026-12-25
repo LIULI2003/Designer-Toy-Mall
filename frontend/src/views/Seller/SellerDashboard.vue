@@ -291,14 +291,10 @@ const initSalesChart = () => {
   let salesData = []
   let ordersData = []
 
-  console.log('databoardData:', databoardData.value)
-
   if (databoardData.value) {
     const trend = salesPeriod.value === '近7天'
       ? databoardData.value.salesTrendWeek
       : databoardData.value.salesTrendMonth
-
-    console.log('trend:', trend)
 
     if (trend) {
       labels = trend.labels || []
@@ -306,9 +302,6 @@ const initSalesChart = () => {
       ordersData = trend.orders || []
     }
   }
-
-  console.log('salesData:', salesData)
-  console.log('ordersData:', ordersData)
 
   if (labels.length === 0) {
     if (salesPeriod.value === '近7天') {
@@ -413,8 +406,6 @@ const initOrderPieChart = () => {
     orderPieChart = echarts.init(orderPieChartRef.value)
   }
 
-  console.log('orderStatusDist:', databoardData.value?.orderStatusDist)
-
   let pieData = []
   if (databoardData.value && databoardData.value.orderStatusDist) {
     const dist = databoardData.value.orderStatusDist
@@ -429,8 +420,6 @@ const initOrderPieChart = () => {
       { value: 0, name: '已取消', itemStyle: { color: 'rgba(0, 0, 0, 0.3)' } }
     ]
   }
-
-  console.log('order pieData:', pieData)
 
   const option = {
     tooltip: {
@@ -473,8 +462,6 @@ const initCategoryPieChart = () => {
     categoryPieChart = echarts.init(categoryPieChartRef.value)
   }
 
-  console.log('categoryDist:', databoardData.value?.categoryDist)
-
   let pieData = []
   const colors = ['#000', '#f56c6c', '#f59e0b', '#22c55e', 'rgba(0, 0, 0, 0.3)']
   if (databoardData.value && databoardData.value.categoryDist && databoardData.value.categoryDist.categories) {
@@ -486,8 +473,6 @@ const initCategoryPieChart = () => {
       })
     })
   }
-
-  console.log('category pieData:', pieData)
 
   if (pieData.length === 0) {
     pieData = [
@@ -533,8 +518,6 @@ const initPriceDistChart = () => {
     priceDistChart = echarts.init(priceDistChartRef.value)
   }
 
-  console.log('priceDist:', databoardData.value?.priceDist)
-
   const allRanges = ['0-30元', '30-50元', '50-80元', '80-120元', '120-200元', '200-350元', '350-500元', '500-800元', '800-1200元', '1200元以上']
   const colors = ['#000', '#374151', '#6b7280', '#9ca3af', '#f59e0b', '#ea580c', '#dc2626', '#f56c6c', '#ec4899', '#db2777']
   
@@ -552,8 +535,6 @@ const initPriceDistChart = () => {
       }
     })
   }
-
-  console.log('price barData:', barData)
 
   const option = {
     tooltip: {

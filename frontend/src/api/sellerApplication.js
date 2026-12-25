@@ -15,6 +15,13 @@ export const getMySellerApplication = () => {
   })
 }
 
+export const getSellerApplicationByUsername = (username) => {
+  return request({
+    url: `/seller-applications/status/${username}`,
+    method: 'get'
+  })
+}
+
 export const getAdminSellerApplications = (params) => {
   return request({
     url: '/admin/seller-applications',
@@ -42,5 +49,12 @@ export const getAdminSellerApplicationCounts = () => {
   return request({
     url: '/admin/seller-applications/counts',
     method: 'get'
+  })
+}
+
+export const generateSellerApplicationPassword = (id) => {
+  return request({
+    url: `/admin/seller-applications/${id}/generate-password`,
+    method: 'post'
   })
 }

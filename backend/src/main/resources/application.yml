@@ -47,3 +47,23 @@ jwt:
   secret: toymall-secret-key-for-jwt-token-generation-must-be-long-enough
   expiration: 86400000
   admin-expiration: 3600000
+
+# AI 商城能力配置
+toymall:
+  ai:
+    # 视觉大模型（可选）：启用后图片识别会调用兼容 OpenAI 协议的视觉模型生成描述；
+    # 未启用或调用失败时自动降级为本地特征识别，不影响使用。
+    vision:
+      enabled: false
+      base-url: https://api.openai.com/v1
+      api-key: ''
+      model: gpt-4o-mini
+      timeout: 15000
+    # DeepSeek 大模型（OpenAI 兼容协议）：配置 key 后启用知识库问答与语义增强
+    # 不要在此提交真实 key；请通过环境变量 DEEPSEEK_API_KEY 提供（DeepSeekClient 会自动读取）
+    deepseek:
+      enabled: true
+      base-url: https://api.deepseek.com
+      api-key: ''
+      model: deepseek-chat
+      timeout: 30000

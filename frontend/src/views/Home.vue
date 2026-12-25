@@ -16,15 +16,7 @@
         </nav>
         
         <div class="user-actions">
-          <div class="search-box glass">
-            <el-icon class="search-icon"><Search /></el-icon>
-            <input 
-              v-model="keyword" 
-              type="text" 
-              placeholder="搜索商品" 
-              @keyup.enter="handleSearch"
-            />
-          </div>
+          <AiSearchPanel placeholder="试试：100元以内的国风手办、300元左右的盲盒" />
           
           <div class="cart-btn glass" @click="handleCartClick">
             <el-icon><ShoppingCart /></el-icon>
@@ -32,40 +24,62 @@
           </div>
           
           <template v-if="userStore.isLoggedIn()">
-            <el-dropdown trigger="hover" placement="bottom-end">
-              <div class="user-info glass">
+            <el-dropdown 
+              trigger="hover" 
+              placement="bottom-end" 
+              popper-class="liquid-dropdown-popper"
+              :popper-options="{
+                modifiers: [
+                  { name: 'offset', options: { offset: [112, 12] } }
+                ]
+              }"
+            >
+              <div class="avatar-trigger glass">
                 <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                  <el-avatar :size="32" :src="userStore.userInfo.avatar" />
+                  <el-avatar :size="38" :src="userStore.userInfo.avatar" />
                 </el-badge>
-                <span class="username">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
-                <el-icon><ArrowDown /></el-icon>
               </div>
               <template #dropdown>
-                <el-dropdown-menu class="glass-dropdown-menu">
-                  <el-dropdown-item @click="goToMessages">
-                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                      <span><el-icon><ChatDotRound /></el-icon>我的消息</span>
-                    </el-badge>
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/orders')">
-                    <el-icon><ShoppingBag /></el-icon>我的订单
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/after-sales')">
-                    <el-icon><Service /></el-icon>售后服务
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/favorite')">
-                    <el-icon><Star /></el-icon>我的收藏
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/address')">
-                    <el-icon><Location /></el-icon>地址管理
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/profile')">
-                    <el-icon><User /></el-icon>个人中心
-                  </el-dropdown-item>
-                  <el-dropdown-item divided @click="handleLogout">
-                    <el-icon><SwitchButton /></el-icon>退出登录
-                  </el-dropdown-item>
-                </el-dropdown-menu>
+                <div class="liquid-dropdown">
+                  <div class="dropdown-user-capsule">
+                    <el-avatar :size="48" :src="userStore.userInfo.avatar" />
+                    <div class="dropdown-user-info">
+                      <span class="dropdown-user-name">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
+                      <span class="dropdown-user-email">{{ userStore.userInfo.email || '' }}</span>
+                    </div>
+                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99" class="dropdown-badge" />
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item" @click="goToMessages">
+                    <el-icon><ChatDotRound /></el-icon>
+                    <span>我的消息</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/orders')">
+                    <el-icon><ShoppingBag /></el-icon>
+                    <span>我的订单</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/after-sales')">
+                    <el-icon><Service /></el-icon>
+                    <span>售后服务</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/favorite')">
+                    <el-icon><Star /></el-icon>
+                    <span>我的收藏</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/address')">
+                    <el-icon><Location /></el-icon>
+                    <span>地址管理</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/profile')">
+                    <el-icon><User /></el-icon>
+                    <span>个人中心</span>
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item dropdown-menu-item--danger" @click="handleLogout">
+                    <el-icon><SwitchButton /></el-icon>
+                    <span>退出登录</span>
+                  </div>
+                </div>
               </template>
             </el-dropdown>
           </template>
@@ -98,7 +112,7 @@
               <div class="glass-card">
                 <h2 class="banner-title">{{ banner.title }}</h2>
                 <p class="banner-desc">{{ banner.description || '探索设计师玩具的奇妙世界' }}</p>
-                <button class="btn btn-white" @click="goToProducts()">立即探索</button>
+                <button class="btn btn-white" @click="handleBannerClick(banner)">立即探索</button>
               </div>
             </div>
           </div>
@@ -154,6 +168,7 @@
               </div>
               <div class="product-info">
                 <div class="product-brand">{{ product.brand }}</div>
+                <div class="product-seller" v-if="product.sellerName">{{ product.sellerName }}</div>
                 <h3 class="product-name">{{ product.name }}</h3>
                 <div class="product-footer">
                   <span class="product-price">¥{{ product.price }}</span>
@@ -189,10 +204,62 @@
               </div>
               <div class="product-info">
                 <div class="product-brand">{{ product.brand }}</div>
+                <div class="product-seller" v-if="product.sellerName">{{ product.sellerName }}</div>
                 <h3 class="product-name">{{ product.name }}</h3>
                 <div class="product-footer">
                   <span class="product-price">¥{{ product.price }}</span>
                   <span class="product-sales">{{ product.sales || Math.floor(Math.random() * 200 + 50) }}人付款</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI 智能推荐 -->
+      <section class="section ai-recommend-section" v-if="aiRecommendList.length">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrapper">
+              <span class="section-number">03</span>
+              <h2 class="section-title">
+                <span class="ai-title-badge"><el-icon><MagicStick /></el-icon>AI 猜你喜欢</span>
+              </h2>
+              <span class="ai-recommend-reason">{{ aiRecommendReason }}</span>
+            </div>
+            <a class="section-more" @click="$router.push('/products')">
+              查看全部 <el-icon><ArrowRight /></el-icon>
+            </a>
+          </div>
+
+          <div class="products-grid">
+            <div
+              v-for="product in aiRecommendList"
+              :key="product.id"
+              class="product-card glass-card ai-product-card"
+              @click="goToDetail(product.id)"
+            >
+              <div class="product-image-wrapper">
+                <ProductImage :src="product.image" :alt="product.name" />
+                <div class="ai-match-badge">
+                  <el-progress
+                    :percentage="product.match || 0"
+                    :stroke-width="4"
+                    :color="aiMatchColor(product.match)"
+                    :show-text="false"
+                  />
+                  <span>AI 匹配 {{ product.match || 0 }}%</span>
+                </div>
+              </div>
+              <div class="product-info">
+                <div class="product-brand">{{ product.brand }}</div>
+                <h3 class="product-name">{{ product.name }}</h3>
+                <div class="ai-recommend-tags" v-if="product.reasons && product.reasons.length">
+                  <span v-for="(r, ri) in product.reasons.slice(0, 2)" :key="ri" class="ai-reason-tag">{{ r }}</span>
+                </div>
+                <div class="product-footer">
+                  <span class="product-price">¥{{ product.price }}</span>
+                  <span class="product-sales">{{ product.salesCount || 0 }}人付款</span>
                 </div>
               </div>
             </div>
@@ -246,7 +313,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ShoppingCart, Search, ArrowDown, ShoppingBag, Star, Location, User, SwitchButton, ArrowRight, ArrowLeft, Warning, Service, ChatDotRound } from '@element-plus/icons-vue'
+import { ShoppingCart, Search, ArrowDown, ShoppingBag, Star, Location, User, SwitchButton, ArrowRight, ArrowLeft, Warning, Service, ChatDotRound, MagicStick } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { getTreeCategories } from '@/api/category'
 import { getHotProducts, getNewProducts } from '@/api/product'
@@ -254,15 +321,19 @@ import { getCartList } from '@/api/cart'
 import { getBannerList } from '@/api/banner'
 import request from '@/utils/request'
 import ProductImage from '@/components/ProductImage.vue'
+import AiSearchPanel from '@/components/AiSearchPanel.vue'
+import { aiRecommend } from '@/api/ai'
+import { checkLoginAndPrompt } from '@/utils/auth'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const keyword = ref('')
 const banners = ref([])
 const categories = ref([])
 const hotProducts = ref([])
 const newProducts = ref([])
+const aiRecommendList = ref([])
+const aiRecommendReason = ref('热销与编辑精选')
 const cartCount = ref(0)
 const currentIndex = ref(0)
 const unreadMessageCount = ref(0)
@@ -281,7 +352,11 @@ const loadUnreadMessageCount = async () => {
   }
 }
 
-const goToMessages = () => {
+const goToMessages = async () => {
+  if (!userStore.isLoggedIn()) {
+    const shouldProceed = await checkLoginAndPrompt()
+    if (!shouldProceed) return
+  }
   router.push('/messages')
 }
 
@@ -290,6 +365,7 @@ onMounted(async () => {
   await loadCategories()
   await loadHotProducts()
   await loadNewProducts()
+  await loadAiRecommend()
   if (userStore.token) {
     await loadCartCount()
     await loadUnreadMessageCount()
@@ -391,6 +467,24 @@ const loadNewProducts = async () => {
   }
 }
 
+const loadAiRecommend = async () => {
+  try {
+    const res = await aiRecommend({ limit: 8, mode: 'home' })
+    const data = res.data || {}
+    aiRecommendList.value = data.items || []
+    aiRecommendReason.value = data.reason || '热销与编辑精选'
+  } catch (e) {
+    console.error('加载 AI 推荐失败:', e)
+    aiRecommendList.value = []
+  }
+}
+
+const aiMatchColor = (match) => {
+  if (match >= 80) return '#16a34a'
+  if (match >= 50) return '#d97706'
+  return '#9ca3af'
+}
+
 const loadCartCount = async () => {
   try {
     const res = await getCartList()
@@ -400,9 +494,12 @@ const loadCartCount = async () => {
   }
 }
 
-const handleSearch = () => {
-  if (keyword.value.trim()) {
-    router.push({ path: '/products', query: { keyword: keyword.value } })
+
+const handleBannerClick = (banner) => {
+  if (banner.link && banner.link.trim()) {
+    router.push(banner.link.trim())
+  } else {
+    router.push('/products')
   }
 }
 
@@ -539,6 +636,8 @@ const getCarouselItemStyle = (index) => {
   gap: 12px;
   cursor: pointer;
   padding: 0 16px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .logo-text {
@@ -560,11 +659,14 @@ const getCarouselItemStyle = (index) => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .nav-item {
   position: relative;
   padding: 10px 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-secondary);
@@ -604,6 +706,8 @@ const getCarouselItemStyle = (index) => {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .search-box {
@@ -1168,6 +1272,13 @@ const getCarouselItemStyle = (index) => {
   color: var(--color-text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.product-seller {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
   margin-bottom: 6px;
 }
 
@@ -1262,9 +1373,28 @@ const getCarouselItemStyle = (index) => {
   .products-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-  
+
+  .nav-item {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .logo-subtitle {
+    display: none;
+  }
+
+  .user-actions {
+    gap: 8px;
+  }
+
   .banner-title {
     font-size: 48px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .nav-menu {
+    display: none;
   }
 }
 
@@ -1335,6 +1465,74 @@ const getCarouselItemStyle = (index) => {
   .footer-links {
     flex-wrap: wrap;
   }
+}
+
+/* ===== AI 智能推荐 ===== */
+.ai-recommend-section {
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.04) 0%, transparent 100%);
+}
+
+.ai-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-title-badge .el-icon {
+  color: #6366f1;
+  font-size: 24px;
+}
+
+.ai-recommend-reason {
+  font-size: 12px;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  padding: 4px 12px;
+  border-radius: 20px;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.ai-product-card {
+  border: 1px solid rgba(99, 102, 241, 0.12);
+}
+
+.ai-match-badge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.ai-match-badge :deep(.el-progress) {
+  flex: 1;
+}
+
+.ai-recommend-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px 0;
+}
+
+.ai-reason-tag {
+  font-size: 10px;
+  color: #059669;
+  background: rgba(16, 185, 129, 0.1);
+  padding: 1px 6px;
+  border-radius: 6px;
 }
 
 /* Login Dialog Styles */
@@ -1416,5 +1614,245 @@ const getCarouselItemStyle = (index) => {
   color: var(--color-text-primary);
   border-color: var(--color-border-hover);
   background: var(--color-bg-glass);
+}
+
+/* 液态透明玻璃下拉框 */
+.liquid-dropdown-popper {
+  min-width: 280px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-popper__arrow {
+  display: none !important;
+}
+
+.liquid-dropdown-popper.el-popper,
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-dropdown-menu__wrapper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown {
+  width: 280px;
+  padding: 16px 12px 12px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 24px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  animation: liquidDropdownIn 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+  opacity: 1 !important;
+  will-change: backdrop-filter;
+  transform: translateZ(0);
+}
+
+.liquid-dropdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.8) 20%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0.8) 80%,
+    transparent 100%
+  );
+  border-radius: 24px 24px 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.liquid-dropdown::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    rgba(255, 255, 255, 0.3) 0%,
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes liquidDropdownIn {
+  from {
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-user-capsule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 12px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dropdown-user-capsule :deep(.el-avatar) {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.dropdown-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.dropdown-user-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-user-email {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-badge {
+  flex-shrink: 0;
+}
+
+.dropdown-divider {
+  height: 1px;
+  margin: 10px 4px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.06) 20%,
+    rgba(0, 0, 0, 0.08) 50%,
+    rgba(0, 0, 0, 0.06) 80%,
+    transparent 100%
+  );
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  margin: 2px 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item .el-icon {
+  font-size: 18px;
+  opacity: 0.7;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dropdown-menu-item:hover {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--color-text-primary);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transform: translateX(2px);
+}
+
+.dropdown-menu-item:hover .el-icon {
+  opacity: 1;
+}
+
+.dropdown-menu-item--danger {
+  color: #e5484d;
+}
+
+.dropdown-menu-item--danger:hover {
+  color: #dc2626;
+  background: rgba(229, 72, 77, 0.08);
+}
+
+/* 头像触发器 */
+.avatar-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.avatar-trigger:hover {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  transform: scale(1.05);
+}
+
+.avatar-trigger :deep(.el-avatar) {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+}
+
+.avatar-trigger :deep(.el-badge) {
+  display: flex;
 }
 </style>

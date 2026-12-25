@@ -23,6 +23,8 @@ public class Seller {
     private String description;
 
     private String logo;
+    @TableField(exist = false)
+    private String logoData;
 
     private Integer status;
 

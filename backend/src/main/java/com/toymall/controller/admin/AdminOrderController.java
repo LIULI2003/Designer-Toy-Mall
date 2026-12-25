@@ -32,10 +32,11 @@ public class AdminOrderController {
     }
     
     @PostMapping("/{id}/deliver")
-    public Result<Order> deliveryOrder(@PathVariable Long id, @RequestBody Map<String, String> params) {
-        String trackingNo = params.get("trackingNo");
-        String trackingCompany = params.get("trackingCompany");
-        Order order = orderService.deliveryOrder(id, trackingNo, trackingCompany);
+    public Result<Order> deliveryOrder(@PathVariable Long id, @RequestBody Map<String, Object> params) {
+        String trackingNo = (String) params.get("trackingNo");
+        String trackingCompany = (String) params.get("trackingCompany");
+        Long warehouseId = params.get("warehouseId") != null ? Long.valueOf(params.get("warehouseId").toString()) : null;
+        Order order = orderService.deliveryOrder(id, trackingNo, trackingCompany, warehouseId);
         return Result.success(order);
     }
 }

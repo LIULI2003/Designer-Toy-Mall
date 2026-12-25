@@ -254,13 +254,33 @@
         </div>
       </div>
     </el-dialog>
+
+    <!-- Custom Confirm Dialog -->
+    <el-dialog
+      v-model="confirmDialogVisible"
+      width="400px"
+      :show-close="false"
+      class="confirm-dialog"
+    >
+      <div class="confirm-dialog-content">
+        <div class="confirm-dialog-icon">
+          <el-icon><Warning /></el-icon>
+        </div>
+        <h3 class="confirm-dialog-title">{{ confirmDialogTitle }}</h3>
+        <p class="confirm-dialog-desc">{{ confirmDialogMessage }}</p>
+        <div class="confirm-dialog-actions">
+          <button class="btn btn-secondary" @click="handleConfirmCancel">取消</button>
+          <button class="btn btn-primary" @click="handleConfirmOk">确定</button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, Loading, ChatDotRound, Promotion, Shop, CircleCheck, CircleClose, Plus, Document } from '@element-plus/icons-vue'
+import { Search, Loading, ChatDotRound, Promotion, Shop, CircleCheck, CircleClose, Plus, Document, Warning } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const loading = ref(false)
@@ -277,6 +297,7 @@ const unreadCount = ref(0)
 const dialogVisible = ref(false)
 const messageDialogVisible = ref(false)
 const detailDialogVisible = ref(false)
+const confirmDialogVisible = ref(false)
 const isEdit = ref(false)
 const formRef = ref(null)
 const currentSeller = ref(null)
@@ -284,6 +305,9 @@ const currentSellerName = ref('')
 const messageList = ref([])
 const messageContent = ref('')
 const messageListRef = ref(null)
+const confirmDialogTitle = ref('')
+const confirmDialogMessage = ref('')
+let confirmCallback = null
 
 const form = reactive({
   id: null,
@@ -401,19 +425,42 @@ const handleSubmit = async () => {
 }
 
 const handleToggleStatus = async (row) => {
-  try {
-    const targetStatus = row.status === 1 ? 0 : 1
+  const targetStatus = row.status === 1 ? 0 : 1
+  const action = row.status === 1 ? '下线' : '启用'
+  
+  confirmDialogTitle.value = action === '下线' ? '下线确认' : '启用确认'
+  confirmDialogMessage.value = `确定要${action}商家"${row.sellerName}"吗?`
+  
+  confirmCallback = async () => {
     await request({
       url: '/admin/sellers/status',
       method: 'put',
       data: { id: row.id, status: targetStatus }
     })
+    
     ElMessage.success(targetStatus === 1 ? '商家已启用' : '商家已禁用')
     loadSellers()
     loadStats()
-  } catch (e) {
-    console.error(e)
   }
+  
+  confirmDialogVisible.value = true
+}
+
+const handleConfirmOk = async () => {
+  if (confirmCallback) {
+    try {
+      await confirmCallback()
+    } catch (e) {
+      console.error(e)
+    }
+  }
+  confirmDialogVisible.value = false
+  confirmCallback = null
+}
+
+const handleConfirmCancel = () => {
+  confirmDialogVisible.value = false
+  confirmCallback = null
 }
 
 const handleViewDetail = (row) => {
@@ -1049,5 +1096,88 @@ onMounted(() => {
   .stats-grid {
     grid-template-columns: 1fr;
   }
+}
+</style>
+
+<style>
+/* Confirm Dialog Styles - 放在非 scoped 的 style 标签中，因为 el-dialog 挂载在 body 上 */
+.confirm-dialog .el-dialog {
+  border-radius: var(--radius-xl);
+}
+
+.confirm-dialog-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+  text-align: center;
+}
+
+.confirm-dialog-icon {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-glass);
+  border-radius: 50%;
+  margin-bottom: 20px;
+}
+
+.confirm-dialog-icon .el-icon {
+  font-size: 32px;
+  color: var(--color-text-secondary);
+}
+
+.confirm-dialog-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
+}
+
+.confirm-dialog-desc {
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  margin: 0 0 28px 0;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.confirm-dialog-actions .btn {
+  flex: 1;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: none;
+  outline: none;
+}
+
+.confirm-dialog-actions .btn-primary {
+  background: var(--color-text-primary);
+  color: var(--color-bg-primary);
+}
+
+.confirm-dialog-actions .btn-primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.confirm-dialog-actions .btn-secondary {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.confirm-dialog-actions .btn-secondary:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-hover);
+  background: var(--color-bg-glass);
 }
 </style>

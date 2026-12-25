@@ -41,9 +41,7 @@ public class OrderController {
     @GetMapping("/count")
     public Result<Long> getOrderCount(HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
-        System.out.println("=== getOrderCount called, userId: " + userId + " ===");
         long count = orderService.getUserOrderCount(userId);
-        System.out.println("=== order count: " + count + " ===");
         return Result.success(count);
     }
 

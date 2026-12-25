@@ -31,40 +31,53 @@
           </div>
 
           <template v-if="userStore.isLoggedIn()">
-            <el-dropdown trigger="hover" placement="bottom-end">
-              <div class="user-info glass">
+            <el-dropdown trigger="hover" placement="bottom-end" popper-class="liquid-dropdown-popper" :popper-options="{ modifiers: [{ name: 'offset', options: { offset: [112, 12] } }] }">
+              <div class="avatar-trigger glass">
                 <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                  <el-avatar :size="32" :src="userStore.userInfo.avatar" />
+                  <el-avatar :size="34" :src="userStore.userInfo.avatar" />
                 </el-badge>
-                <span class="username">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
-                <el-icon><ArrowDown /></el-icon>
               </div>
               <template #dropdown>
-                <el-dropdown-menu class="glass-dropdown-menu">
-                  <el-dropdown-item @click="goToMessages">
-                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99">
-                      <span><el-icon><ChatDotRound /></el-icon>我的消息</span>
-                    </el-badge>
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/orders')">
-                    <el-icon><ShoppingBag /></el-icon>我的订单
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/after-sales')">
-                    <el-icon><Service /></el-icon>售后服务
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/favorite')">
-                    <el-icon><Star /></el-icon>我的收藏
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/address')">
-                    <el-icon><Location /></el-icon>地址管理
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="$router.push('/profile')">
-                    <el-icon><User /></el-icon>个人中心
-                  </el-dropdown-item>
-                  <el-dropdown-item divided @click="handleLogout">
-                    <el-icon><SwitchButton /></el-icon>退出登录
-                  </el-dropdown-item>
-                </el-dropdown-menu>
+                <div class="liquid-dropdown">
+                  <div class="dropdown-user-capsule">
+                    <el-avatar :size="44" :src="userStore.userInfo.avatar" />
+                    <div class="dropdown-user-info">
+                      <span class="dropdown-user-name">{{ userStore.userInfo.nickname || userStore.userInfo.username || '用户' }}</span>
+                      <span class="dropdown-user-email">{{ userStore.userInfo.email || '' }}</span>
+                    </div>
+                    <el-badge :value="unreadMessageCount" :hidden="unreadMessageCount === 0" :max="99" class="dropdown-badge" />
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item" @click="goToMessages">
+                    <el-icon><ChatDotRound /></el-icon>
+                    <span>我的消息</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/orders')">
+                    <el-icon><ShoppingBag /></el-icon>
+                    <span>我的订单</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/after-sales')">
+                    <el-icon><Service /></el-icon>
+                    <span>售后服务</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/favorite')">
+                    <el-icon><Star /></el-icon>
+                    <span>我的收藏</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/address')">
+                    <el-icon><Location /></el-icon>
+                    <span>地址管理</span>
+                  </div>
+                  <div class="dropdown-menu-item" @click="$router.push('/profile')">
+                    <el-icon><User /></el-icon>
+                    <span>个人中心</span>
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <div class="dropdown-menu-item dropdown-menu-item--danger" @click="handleLogout">
+                    <el-icon><SwitchButton /></el-icon>
+                    <span>退出登录</span>
+                  </div>
+                </div>
               </template>
             </el-dropdown>
           </template>
@@ -318,7 +331,7 @@ const loadSellers = async () => {
 
     for (const seller of records) {
       try {
-        const productRes = await getSellerProducts(seller.id, { page: 1, size: 5 })
+        const productRes = await getSellerProducts(seller.id, { page: 1, size: 4 })
         seller.products = productRes.data.records || []
       } catch (e) {
         seller.products = []
@@ -578,34 +591,243 @@ const handleLogout = () => {
   justify-content: center;
 }
 
-.user-info {
+.avatar-trigger {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  border-radius: 30px;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   cursor: pointer;
   background: rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  transition: all var(--transition-fast);
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-.user-info:hover {
+.avatar-trigger:hover {
   background: rgba(255, 255, 255, 0.7);
-  border-color: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  transform: scale(1.05);
 }
 
-.username {
-  font-size: 14px;
-  max-width: 100px;
+.avatar-trigger :deep(.el-avatar) {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+}
+
+.avatar-trigger :deep(.el-badge) {
+  display: flex;
+}
+
+/* 液态透明玻璃下拉框 */
+.liquid-dropdown-popper {
+  min-width: 280px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-popper__arrow {
+  display: none !important;
+}
+
+.liquid-dropdown-popper.el-popper,
+.liquid-dropdown-popper .el-popper,
+.liquid-dropdown-popper .el-dropdown-menu__wrapper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+
+.liquid-dropdown {
+  width: 280px;
+  padding: 16px 12px 12px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 24px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  animation: liquidDropdownIn 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+  opacity: 1 !important;
+  will-change: backdrop-filter;
+  transform: translateZ(0);
+}
+
+.liquid-dropdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.8) 20%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0.8) 80%,
+    transparent 100%
+  );
+  border-radius: 24px 24px 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.liquid-dropdown::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    rgba(255, 255, 255, 0.3) 0%,
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes liquidDropdownIn {
+  from {
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-user-capsule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 12px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dropdown-user-capsule :deep(.el-avatar) {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.dropdown-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.dropdown-user-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dropdown-user-email {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-badge {
+  flex-shrink: 0;
+}
+
+.dropdown-divider {
+  height: 1px;
+  margin: 10px 4px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.06) 20%,
+    rgba(0, 0, 0, 0.08) 50%,
+    rgba(0, 0, 0, 0.06) 80%,
+    transparent 100%
+  );
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  margin: 2px 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+.dropdown-menu-item .el-icon {
+  font-size: 18px;
+  opacity: 0.7;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dropdown-menu-item:hover {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--color-text-primary);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transform: translateX(2px);
+}
+
+.dropdown-menu-item:hover .el-icon {
+  opacity: 1;
+}
+
+.dropdown-menu-item--danger {
+  color: #e5484d;
+}
+
+.dropdown-menu-item--danger:hover {
+  color: #dc2626;
+  background: rgba(229, 72, 77, 0.08);
 }
 
 .auth-buttons {
@@ -642,13 +864,16 @@ const handleLogout = () => {
 
 .btn-primary {
   background: var(--color-text-primary);
+  border: 2px solid var(--color-text-primary);
   color: var(--color-bg-primary);
   font-weight: 600;
   box-shadow: var(--shadow-md);
+  outline: none;
 }
 
 .btn-primary:hover {
-  background: var(--color-accent-hover);
+  background: #333;
+  border-color: #333;
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }

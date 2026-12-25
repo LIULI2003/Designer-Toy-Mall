@@ -1,249 +1,158 @@
 <template>
   <div class="product-management">
-    <!-- Page Header -->
     <div class="page-header">
-      <div class="header-content">
-        <div class="header-icon">
-          <el-icon><Goods /></el-icon>
-        </div>
-        <div class="header-text">
-          <h2>商品管理</h2>
-          <p>共 {{ total }} 件商品</p>
-        </div>
-      </div>
-      <div class="header-stats">
-        <div class="stat-item">
-          <span class="stat-num">{{ activeProducts }}</span>
-          <span class="stat-label">已上架</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-num">{{ inactiveProducts }}</span>
-          <span class="stat-label">已下架</span>
-        </div>
-        <div class="stat-item warning" v-if="lowStockCount > 0">
-          <span class="stat-num">{{ lowStockCount }}</span>
-          <span class="stat-label">库存预警</span>
-        </div>
-      </div>
-      <el-button type="primary" class="add-btn" @click="handleAdd">
-        <el-icon><Plus /></el-icon>
-        <span>添加商品</span>
-      </el-button>
+      <h1 class="page-title">
+        <el-icon><Goods /></el-icon>
+        商品管理
+      </h1>
+      <p class="page-subtitle">共 {{ total }} 件商品</p>
     </div>
 
-    <!-- Main Content -->
-    <div class="main-card glass-card">
-      <!-- Search & Filter Bar -->
-      <div class="toolbar">
-        <div class="search-section">
+    <div class="main-content">
+      <div class="filter-section glass-card">
+        <div class="search-bar-wrapper">
           <el-input
             v-model="keyword"
-            placeholder="搜索商品名称、品牌..."
+            placeholder="搜索商品名称..."
+            :prefix-icon="Search"
             clearable
             @keyup.enter="handleSearch"
             class="search-input"
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
-          <el-select v-model="statusFilter" placeholder="全部状态" clearable class="filter-select">
-            <el-option label="已上架" :value="1" />
-            <el-option label="已下架" :value="0" />
-          </el-select>
-          <el-select v-model="stockFilter" placeholder="库存状态" clearable class="filter-select">
-            <el-option label="库存充足" :value="'normal'" />
-            <el-option label="库存紧张" :value="'low'" />
-          </el-select>
-          <el-button type="primary" @click="handleSearch" class="search-btn">
+          />
+          <el-button @click="handleSearch" class="search-btn">
             <el-icon><Search /></el-icon>
             搜索
           </el-button>
-        </div>
-        <div class="action-section">
-          <el-button text @click="clearFilters">
-            <el-icon><RefreshRight /></el-icon>
-            重置筛选
+          <el-button class="add-btn" @click="handleAdd">
+            <el-icon><Plus /></el-icon>
+            添加商品
           </el-button>
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div v-if="loading" class="loading-state">
-        <el-icon class="loading-icon"><Loading /></el-icon>
-        <span>加载中...</span>
-      </div>
-
-      <!-- Product Grid -->
-      <div v-else class="product-grid">
-        <div
-          v-for="product in products"
-          :key="product.id"
-          :class="['product-card', { 
-            'low-stock': product.stock < 10,
-            'inactive': !(product.status === 1 || product.status === true)
-          }]"
-        >
-          <!-- Product Image -->
-          <div class="product-image-wrapper">
-            <img :src="product.mainImage || product.image" :alt="product.name" class="product-image" />
-            <div class="image-overlay">
-              <el-button type="primary" circle @click="handleEdit(product)">
-                <el-icon><Edit /></el-icon>
-              </el-button>
-            </div>
-            <!-- Status Badge -->
-            <div :class="['status-badge', product.status === 1 || product.status === true ? 'active' : 'inactive']">
-              {{ product.status === 1 || product.status === true ? '上架中' : '已下架' }}
-            </div>
-            <!-- Stock Warning -->
-            <div v-if="product.stock < 10" class="stock-warning">
-              <el-icon><Warning /></el-icon>
-              库存紧张
-            </div>
-          </div>
-
-          <!-- Product Info -->
-          <div class="product-info">
-            <div class="product-header">
-              <h3 class="product-name" :title="product.name">{{ product.name }}</h3>
-              <span class="product-brand" v-if="product.brand">{{ product.brand }}</span>
-            </div>
-
-            <div class="product-price">
-              <span class="current-price">¥{{ product.price }}</span>
-              <span class="original-price" v-if="product.originalPrice && product.originalPrice > product.price">
-                ¥{{ product.originalPrice }}
-              </span>
-            </div>
-
-            <div class="product-stats">
-              <div class="stat-box">
-                <span class="stat-label">库存</span>
-                <span class="stat-value" :class="{ 'warning': product.stock < 10 }">{{ product.stock }}</span>
-              </div>
-              <div class="stat-box">
-                <span class="stat-label">销量</span>
-                <span class="stat-value">{{ product.salesCount || 0 }}</span>
-              </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="product-actions">
-              <el-button 
-                :type="product.status === 1 || product.status === true ? 'warning' : 'success'"
-                size="small"
-                @click="handleToggleStatus(product, !(product.status === 1 || product.status === true))"
-              >
-                <el-icon v-if="product.status === 1 || product.status === true"><Hide /></el-icon>
-                <el-icon v-else><View /></el-icon>
-                {{ product.status === 1 || product.status === true ? '下架' : '上架' }}
-              </el-button>
-              <el-button type="primary" size="small" @click="handleEdit(product)">
-                <el-icon><Edit /></el-icon>
-                编辑
-              </el-button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Empty State -->
-        <div v-if="products.length === 0" class="empty-state">
-          <div class="empty-icon">
-            <el-icon><Goods /></el-icon>
-          </div>
+      <div class="products-container glass-card" v-loading="loading">
+        <div v-if="products.length === 0 && !loading" class="empty-state">
+          <el-icon class="empty-icon"><Document /></el-icon>
           <p>暂无商品数据</p>
-          <el-button type="primary" @click="handleAdd">
+          <el-button class="empty-add-btn" @click="handleAdd">
             <el-icon><Plus /></el-icon>
             添加第一个商品
           </el-button>
         </div>
-      </div>
 
-      <!-- Pagination -->
-      <div class="pagination-wrapper" v-if="total > pageSize">
-        <el-pagination
-          v-model:current-page="pageNum"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[12, 24, 48]"
-          layout="total, sizes, prev, pager, next"
-          @size-change="loadProducts"
-          @current-change="loadProducts"
-        />
+        <div v-else class="product-list">
+          <div
+            v-for="(product, index) in products"
+            :key="product.id"
+            class="product-card"
+            :style="{ animationDelay: `${index * 0.05}s` }"
+          >
+            <div class="product-image">
+              <img :src="product.mainImage || product.image" :alt="product.name" />
+            </div>
+            <div class="product-info">
+              <div class="product-name">{{ product.name }}</div>
+              <div class="product-category">
+                <span class="category-tag">{{ product.categoryName || '-' }}</span>
+              </div>
+              <div class="product-price">
+                <span>¥{{ product.price }}</span>
+                <span class="original-price" v-if="product.originalPrice && product.originalPrice > product.price">
+                  ¥{{ product.originalPrice }}
+                </span>
+              </div>
+              <div class="product-stats">
+                <span class="stock-value" :class="product.stock < 10 ? 'low' : ''">库存: {{ product.stock }}</span>
+                <span class="sales-value">销量: {{ product.salesCount || product.sales_count || 0 }}</span>
+              </div>
+            </div>
+            <div class="product-side">
+              <div class="status-badge" :class="product.status === 1 || product.status === true ? 'active' : 'inactive'">
+                {{ product.status === 1 || product.status === true ? '已上架' : '已下架' }}
+              </div>
+              <div class="product-actions">
+                <el-button class="action-btn edit-btn" @click="handleEdit(product)" title="编辑">
+                  <el-icon><Edit /></el-icon>
+                </el-button>
+                <el-button class="action-btn status-btn" :class="{ 'active': product.status === 1 || product.status === true, 'inactive': !(product.status === 1 || product.status === true) }" @click="handleToggleStatus(product, !(product.status === 1 || product.status === true))" :title="(product.status === 1 || product.status === true) ? '下架' : '上架'">
+                  <el-icon><RefreshRight /></el-icon>
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pagination-wrapper" v-if="total > pageSize">
+          <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :total="total"
+            :page-sizes="[10, 20, 50]"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="loadProducts"
+            @current-change="loadProducts"
+          />
+        </div>
       </div>
     </div>
 
-    <!-- Add/Edit Dialog -->
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑商品' : '添加商品'"
-      width="650px"
+      width="600px"
       destroy-on-close
       class="product-dialog"
     >
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px" class="product-form">
-        <div class="form-row">
-          <el-form-item label="商品名称" prop="name" class="form-item-full">
-            <el-input v-model="form.name" placeholder="请输入商品名称" maxlength="50" show-word-limit />
-          </el-form-item>
-        </div>
-
-        <div class="form-row">
-          <el-form-item label="商品分类" prop="categoryId">
-            <el-cascader
-              v-model="form.categoryId"
-              :options="categoryOptions"
-              placeholder="请选择分类"
-              :props="{ expandTrigger: 'hover', value: 'id', label: 'name' }"
-              class="full-width"
-            />
-          </el-form-item>
-          <el-form-item label="品牌" prop="brand">
-            <el-input v-model="form.brand" placeholder="请输入品牌" />
-          </el-form-item>
-        </div>
-
-        <div class="form-row">
-          <el-form-item label="售价" prop="price">
-            <el-input-number v-model="form.price" :min="0" :precision="2" placeholder="请输入售价" class="full-width" />
-          </el-form-item>
-          <el-form-item label="原价" prop="originalPrice">
-            <el-input-number v-model="form.originalPrice" :min="0" :precision="2" placeholder="请输入原价" class="full-width" />
-          </el-form-item>
-          <el-form-item label="库存" prop="stock">
-            <el-input-number v-model="form.stock" :min="0" :precision="0" placeholder="请输入库存" class="full-width" />
-          </el-form-item>
-        </div>
-
-        <el-form-item label="商品图片" prop="image">
-          <div class="image-upload-wrapper">
-            <el-input v-model="form.image" placeholder="请输入商品图片URL" class="image-input" />
-            <div v-if="form.image" class="image-preview">
-              <img :src="form.image" alt="预览" />
-            </div>
-          </div>
+        <el-form-item label="商品名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入商品名称" />
         </el-form-item>
-
-        <el-form-item label="商品描述" prop="description">
-          <el-input 
-            v-model="form.description" 
-            placeholder="请输入商品描述" 
-            type="textarea" 
-            :rows="4"
-            maxlength="500"
-            show-word-limit
+        <el-form-item label="商品分类" prop="categoryId">
+          <el-cascader
+            v-model="form.categoryId"
+            :options="categoryOptions"
+            placeholder="请选择分类"
+            :props="cascaderProps"
+            clearable
+            class="category-cascader"
+            popper-class="category-popper"
           />
         </el-form-item>
+        <el-form-item label="商品价格" prop="price">
+          <el-input v-model.number="form.price" placeholder="请输入商品价格" type="number" />
+        </el-form-item>
+        <el-form-item label="原价" prop="originalPrice">
+          <el-input v-model.number="form.originalPrice" placeholder="请输入原价" type="number" />
+        </el-form-item>
+        <el-form-item label="库存" prop="stock">
+          <el-input v-model.number="form.stock" placeholder="请输入库存" type="number" />
+        </el-form-item>
+        <el-form-item label="商品图片" prop="mainImage">
+          <div class="upload-container">
+            <el-upload
+              class="image-uploader"
+              :show-file-list="false"
+              :on-success="handleImageSuccess"
+              :before-upload="beforeImageUpload"
+              :action="uploadUrl"
+            >
+              <img v-if="form.mainImage" :src="form.mainImage" class="image" />
+              <el-icon v-else class="image-uploader-icon"><Plus /></el-icon>
+            </el-upload>
+            <el-input v-model="form.mainImage" placeholder="或输入商品图片URL" class="url-input" />
+          </div>
+        </el-form-item>
+        <el-form-item label="商品描述" prop="description">
+          <el-input v-model="form.description" placeholder="请输入商品描述" type="textarea" :rows="3" />
+        </el-form-item>
+        <el-form-item label="品牌" prop="brand">
+          <el-input v-model="form.brand" placeholder="请输入品牌" disabled />
+        </el-form-item>
       </el-form>
-
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSubmit" :loading="submitting">
-            <el-icon><Check /></el-icon>
-            确定
-          </el-button>
+          <el-button type="primary" @click="handleSubmit" :loading="submitting">确定</el-button>
         </div>
       </template>
     </el-dialog>
@@ -251,31 +160,28 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { 
-  Search, 
-  Loading, 
-  Edit, 
-  Warning, 
-  Plus, 
-  Goods,
-  View,
-  Hide,
-  Check,
-  RefreshRight
-} from '@element-plus/icons-vue'
+import { Search, Plus, Goods, Document, Edit, RefreshRight } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+
+const uploadUrl = '/api/upload'
+
+const cascaderProps = {
+  value: 'id',
+  label: 'name',
+  children: 'children',
+  expandTrigger: 'hover',
+  emitPath: false
+}
 
 const loading = ref(false)
 const submitting = ref(false)
 const products = ref([])
 const total = ref(0)
 const pageNum = ref(1)
-const pageSize = ref(12)
+const pageSize = ref(24)
 const keyword = ref('')
-const statusFilter = ref(null)
-const stockFilter = ref(null)
 const categoryOptions = ref([])
 
 const dialogVisible = ref(false)
@@ -285,13 +191,14 @@ const formRef = ref(null)
 const form = reactive({
   id: null,
   name: '',
-  categoryId: null,
+  categoryId: '',
   price: 0,
   originalPrice: 0,
   stock: 0,
-  image: '',
+  mainImage: '',
   description: '',
-  brand: ''
+  brand: '',
+  status: '1'
 })
 
 const rules = {
@@ -299,31 +206,20 @@ const rules = {
   categoryId: [{ required: true, message: '请选择商品分类', trigger: 'change' }],
   price: [{ required: true, message: '请输入商品价格', trigger: 'blur' }],
   stock: [{ required: true, message: '请输入库存', trigger: 'blur' }],
-  image: [{ required: true, message: '请输入商品图片', trigger: 'blur' }]
+  mainImage: [{ required: true, message: '请输入商品图片', trigger: 'blur' }]
 }
-
-// Statistics
-const activeProducts = computed(() => products.value.filter(p => p.status === 1 || p.status === true).length)
-const inactiveProducts = computed(() => products.value.filter(p => !(p.status === 1 || p.status === true)).length)
-const lowStockCount = computed(() => products.value.filter(p => p.stock < 10).length)
 
 const loadProducts = async () => {
   loading.value = true
   try {
-    const params = {
-      page: pageNum.value,
-      size: pageSize.value,
-      keyword: keyword.value,
-      status: statusFilter.value
-    }
-    if (stockFilter.value === 'low') {
-      params.lowStock = true
-    }
-    
     const res = await request({
       url: '/seller/products',
       method: 'get',
-      params
+      params: {
+        page: pageNum.value,
+        size: pageSize.value,
+        keyword: keyword.value
+      }
     })
     products.value = res.data.records || []
     total.value = res.data.total || 0
@@ -336,8 +232,9 @@ const loadProducts = async () => {
 
 const loadCategories = async () => {
   try {
-    const res = await request({ url: '/admin/categories', method: 'get' })
+    const res = await request({ url: '/categories/tree', method: 'get' })
     categoryOptions.value = res.data || []
+    console.log('分类数据:', categoryOptions.value)
   } catch (e) {
     console.error(e)
   }
@@ -348,26 +245,20 @@ const handleSearch = () => {
   loadProducts()
 }
 
-const clearFilters = () => {
-  keyword.value = ''
-  statusFilter.value = null
-  stockFilter.value = null
-  pageNum.value = 1
-  loadProducts()
-}
-
 const handleAdd = () => {
   isEdit.value = false
+  const sellerInfo = JSON.parse(localStorage.getItem('sellerInfo') || '{}')
   Object.assign(form, { 
     id: null, 
     name: '', 
-    categoryId: null, 
+    categoryId: '', 
     price: 0, 
     originalPrice: 0, 
     stock: 0, 
-    image: '', 
+    mainImage: '', 
     description: '', 
-    brand: '' 
+    brand: sellerInfo.brandName || '', 
+    status: true 
   })
   dialogVisible.value = true
 }
@@ -381,9 +272,10 @@ const handleEdit = (row) => {
     price: row.price,
     originalPrice: row.originalPrice,
     stock: row.stock,
-    image: row.mainImage || row.image,
+    mainImage: row.mainImage || row.image,
     description: row.description,
-    brand: row.brand
+    brand: row.brand,
+    status: row.status === 1 || row.status === '1' || row.status === true
   })
   dialogVisible.value = true
 }
@@ -398,6 +290,8 @@ const handleSubmit = async () => {
         if (Array.isArray(data.categoryId)) {
           data.categoryId = data.categoryId[data.categoryId.length - 1]
         }
+        // 确保status是布尔类型
+        data.status = data.status === 1 || data.status === '1' || data.status === true
 
         if (isEdit.value) {
           await request({ url: `/seller/products/${data.id}`, method: 'put', data })
@@ -423,13 +317,41 @@ const handleToggleStatus = async (row, targetStatus) => {
     await request({
       url: `/seller/products/${row.id}/status`,
       method: 'put',
-      data: { status: targetStatus ? 1 : 0 }
+      data: { status: targetStatus }
     })
     ElMessage.success(targetStatus ? '商品已上架' : '商品已下架')
     loadProducts()
   } catch (e) {
     console.error(e)
   }
+}
+
+const handleImageSuccess = (response) => {
+  if (response.code === 200) {
+    if (typeof response.data === 'string') {
+      form.mainImage = response.data
+    } else if (response.data && response.data.url) {
+      form.mainImage = response.data.url
+    }
+    ElMessage.success('图片上传成功')
+  } else {
+    ElMessage.error(response.message || '上传失败')
+  }
+}
+
+const beforeImageUpload = (file) => {
+  const isImage = file.type.startsWith('image/')
+  const isLt2M = file.size / 1024 / 1024 < 2
+
+  if (!isImage) {
+    ElMessage.error('只能上传图片文件!')
+    return false
+  }
+  if (!isLt2M) {
+    ElMessage.error('图片大小不能超过 2MB!')
+    return false
+  }
+  return true
 }
 
 onMounted(() => {
@@ -446,230 +368,230 @@ onMounted(() => {
   padding: 20px 0;
 }
 
-/* Page Header */
-.page-header {
+.upload-container {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24px 28px;
-  background: linear-gradient(135deg, var(--color-bg-glass) 0%, var(--color-bg-secondary) 100%);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  backdrop-filter: blur(20px);
+  gap: 12px;
+  align-items: flex-start;
 }
 
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.image-uploader {
+  flex-shrink: 0;
 }
 
-.header-icon {
-  width: 56px;
-  height: 56px;
-  background: linear-gradient(135deg, var(--color-text-primary) 0%, #666 100%);
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.image-uploader :deep(.el-upload) {
+  border: 1px dashed var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--el-transition-duration-fast);
 }
 
-.header-icon .el-icon {
+.image-uploader :deep(.el-upload:hover) {
+  border-color: var(--el-color-primary);
+}
+
+.image-uploader-icon {
   font-size: 28px;
-  color: var(--color-bg-primary);
+  color: #8c939d;
+  width: 148px;
+  height: 148px;
+  text-align: center;
+  line-height: 148px;
 }
 
-.header-text h2 {
-  margin: 0;
-  font-size: 26px;
+.image {
+  width: 148px;
+  height: 148px;
+  display: block;
+  object-fit: cover;
+}
+
+.url-input {
+  flex: 1;
+}
+
+.page-header {
+  margin-bottom: 8px;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--color-text-primary);
+  margin: 0 0 8px 0;
 }
 
-.header-text p {
-  margin: 4px 0 0;
+.page-title .el-icon {
+  font-size: 32px;
+  color: var(--color-text-secondary);
+}
+
+.page-subtitle {
+  margin: 0;
   font-size: 14px;
   color: var(--color-text-tertiary);
 }
 
-.header-stats {
-  display: flex;
-  gap: 16px;
-}
-
-.stat-item {
+.main-content {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  background: var(--color-bg-glass);
-  padding: 12px 20px;
-  border-radius: 12px;
-  min-width: 80px;
+  gap: 20px;
+}
+
+.filter-section {
+  padding: 20px;
+  border-radius: 16px;
   border: 1px solid var(--color-border);
-  transition: all var(--transition-fast);
 }
 
-.stat-item:hover {
-  background: var(--color-bg-glass-hover);
-  transform: translateY(-2px);
-}
-
-.stat-item.warning {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-.stat-num {
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--color-text-primary);
-}
-
-.stat-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  margin-top: 2px;
-}
-
-.add-btn {
-  background: var(--color-text-primary);
-  border: none;
-  color: var(--color-bg-primary);
-  padding: 12px 24px;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 14px;
-  transition: all var(--transition-fast);
-}
-
-.add-btn:hover {
-  background: var(--color-accent-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.add-btn .el-icon {
-  margin-right: 6px;
-}
-
-/* Main Card */
-.main-card {
-  padding: 24px;
-}
-
-/* Toolbar */
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.search-section {
+.search-bar-wrapper {
   display: flex;
   gap: 12px;
   align-items: center;
 }
 
 .search-input {
-  width: 280px;
+  flex: 1;
+  max-width: 400px;
 }
 
-.search-input :deep(.el-input__wrapper) {
-  background: var(--color-bg-secondary);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  box-shadow: none;
-  transition: all var(--transition-fast);
-}
-
-.search-input :deep(.el-input__wrapper:hover),
-.search-input :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--color-text-primary);
-  background: var(--color-bg-glass);
-}
-
-.filter-select {
-  width: 140px;
-}
-
-.filter-select :deep(.el-input__wrapper) {
-  background: var(--color-bg-secondary);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  box-shadow: none;
-}
-
-.filter-select :deep(.el-input__wrapper:hover),
-.filter-select :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--color-text-primary);
+.search-btn,
+.add-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 24px;
+  border-radius: 50px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
 }
 
 .search-btn {
-  background: var(--color-text-primary);
-  border: none;
-  color: var(--color-bg-primary);
-  padding: 10px 20px;
-  border-radius: 20px;
-  font-weight: 500;
-  transition: all var(--transition-fast);
+  background: rgba(102, 126, 234, 0.25);
+  color: #667eea;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.15), inset 0 0 20px rgba(255, 255, 255, 0.1);
 }
 
 .search-btn:hover {
-  background: var(--color-accent-hover);
+  background: rgba(102, 126, 234, 0.4);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3), inset 0 0 20px rgba(255, 255, 255, 0.15);
+  color: #ffffff;
 }
 
-.action-section {
-  display: flex;
-  gap: 8px;
+.search-btn:active {
+  transform: translateY(0);
+  background: rgba(102, 126, 234, 0.5);
 }
 
-/* Loading State */
-.loading-state {
+.add-btn {
+  background: rgba(245, 87, 108, 0.25);
+  color: #f5576c;
+  box-shadow: 0 4px 15px rgba(245, 87, 108, 0.15), inset 0 0 20px rgba(255, 255, 255, 0.1);
+}
+
+.add-btn:hover {
+  background: rgba(245, 87, 108, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(245, 87, 108, 0.3), inset 0 0 20px rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.add-btn:active {
+  transform: translateY(0);
+  background: rgba(245, 87, 108, 0.5);
+}
+
+.products-container {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+}
+
+.empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 80px;
+  padding: 60px;
   color: var(--color-text-tertiary);
   gap: 16px;
 }
 
-.loading-icon {
+.empty-icon {
   font-size: 48px;
-  animation: spin 1s linear infinite;
-  color: var(--color-text-secondary);
+  opacity: 0.5;
 }
 
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+.empty-state p {
+  margin: 0;
+  font-size: 15px;
 }
 
-/* Product Grid */
-.product-grid {
+.empty-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 32px;
+  border-radius: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(102, 126, 234, 0.25);
+  color: #667eea;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.15), inset 0 0 20px rgba(255, 255, 255, 0.1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.empty-add-btn:hover {
+  background: rgba(102, 126, 234, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3), inset 0 0 20px rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.empty-add-btn:active {
+  transform: translateY(0);
+  background: rgba(102, 126, 234, 0.5);
+}
+
+.product-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(6, 1fr);
   gap: 20px;
+  padding: 4px;
 }
 
 .product-card {
-  background: var(--color-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
   border-radius: 16px;
-  overflow: hidden;
-  transition: all var(--transition-fast);
-  border: 1px solid var(--color-border);
+  padding: 0;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   animation: fadeInUp 0.4s ease-out both;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -678,226 +600,282 @@ onMounted(() => {
 }
 
 .product-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-text-tertiary);
-  background: var(--color-bg-glass);
+  transform: translateY(-12px) scale(1.02);
+  box-shadow: 0 24px 48px rgba(64, 158, 255, 0.2), 0 8px 16px rgba(0, 0, 0, 0.08);
+  border-color: rgba(64, 158, 255, 0.3);
 }
 
-.product-card.inactive {
-  opacity: 0.7;
+.product-card:hover .product-image img {
+  transform: scale(1.12);
 }
 
-.product-card.inactive .product-image {
-  filter: grayscale(0.5);
+.product-card:hover .product-name {
+  color: #409EFF;
 }
 
-/* Product Image */
-.product-image-wrapper {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  background: var(--color-bg-primary);
-  overflow: hidden;
+.product-card:hover .product-price {
+  transform: scale(1.08);
 }
 
 .product-image {
   width: 100%;
+  height: 110px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  position: relative;
+}
+
+.product-image img {
+  width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.4s ease;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.product-card:hover .product-image {
-  transform: scale(1.08);
-}
-
-.image-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.product-card:hover .image-overlay {
-  opacity: 1;
-}
-
-.status-badge {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  backdrop-filter: blur(10px);
-}
-
-.status-badge.active {
-  background: rgba(34, 197, 94, 0.9);
-  color: #fff;
-}
-
-.status-badge.inactive {
-  background: rgba(153, 153, 153, 0.9);
-  color: #fff;
-}
-
-.stock-warning {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  background: rgba(239, 68, 68, 0.9);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  border-radius: 20px;
-  backdrop-filter: blur(10px);
-}
-
-/* Product Info */
 .product-info {
-  padding: 16px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.product-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding: 12px;
 }
 
 .product-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a1a1a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.4;
+  transition: all 0.3s ease;
+  letter-spacing: 0.3px;
   margin: 0;
 }
 
-.product-brand {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.product-category {
+  margin-bottom: 2px;
+}
+
+.category-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(64, 158, 255, 0.1);
+  color: #409EFF;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.category-tag:hover {
+  background: #409EFF;
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
 }
 
 .product-price {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f56c6c;
+  transition: all 0.3s ease;
+  font-family: 'Arial', sans-serif;
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 4px;
+  margin: 0;
 }
 
-.current-price {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-text-primary);
+.product-price::before {
+  content: '¥';
+  font-size: 12px;
+  font-weight: 600;
+  color: #f56c6c;
 }
 
 .original-price {
-  font-size: 13px;
-  color: var(--color-text-tertiary);
+  font-size: 11px;
+  color: #b0b0b0;
   text-decoration: line-through;
+  font-weight: 400;
 }
 
 .product-stats {
   display: flex;
-  gap: 12px;
-  padding: 10px;
-  background: var(--color-bg-primary);
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-}
-
-.stat-box {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  text-align: center;
-}
-
-.stat-box .stat-label {
+  gap: 10px;
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: #888;
+  font-weight: 500;
+  margin: 0;
 }
 
-.stat-box .stat-value {
-  font-size: 15px;
+.stock-value {
+  transition: color 0.3s ease;
+  display: flex;
+  align-items: center;
+}
+
+.stock-value::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #52c41a;
+  margin-right: 3px;
+}
+
+.stock-value.low {
+  color: #f56c6c;
   font-weight: 700;
-  color: var(--color-text-primary);
 }
 
-.stat-box .stat-value.warning {
-  color: #ef4444;
+.stock-value.low::before {
+  background: #f56c6c;
+}
+
+.sales-value {
+  display: flex;
+  align-items: center;
+}
+
+.sales-value::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #409EFF;
+  margin-right: 4px;
+}
+
+.product-side {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.04);
+  gap: 10px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  transition: all 0.3s ease;
+  letter-spacing: 0.3px;
+}
+
+.status-badge.active {
+  background: #22c55e;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
+}
+
+.status-badge.active:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4);
+}
+
+.status-badge.inactive {
+  background: #9ca3af;
+  color: #ffffff;
+}
+
+.status-badge.inactive:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(156, 163, 175, 0.3);
 }
 
 .product-actions {
   display: flex;
+  flex-direction: row;
   gap: 8px;
 }
 
-.product-actions .el-button {
-  flex: 1;
-  padding: 8px 10px;
-  font-size: 13px;
-  border-radius: 10px;
-}
-
-/* Empty State */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 80px;
-  color: var(--color-text-tertiary);
-  gap: 20px;
-  grid-column: 1 / -1;
-}
-
-.empty-icon {
-  width: 100px;
-  height: 100px;
-  background: var(--color-bg-secondary);
-  border-radius: 24px;
+.action-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
 }
 
-.empty-icon .el-icon {
-  font-size: 48px;
-  color: var(--color-text-tertiary);
+.action-btn .el-icon {
+  font-size: 14px;
+  transition: transform 0.3s ease;
 }
 
-.empty-state p {
-  margin: 0;
-  font-size: 16px;
-  color: var(--color-text-secondary);
+.edit-btn {
+  background: rgba(102, 126, 234, 0.3) !important;
+  color: #667eea !important;
+  border: 1px solid rgba(102, 126, 234, 0.3) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.1);
 }
 
-/* Pagination */
+.edit-btn:hover {
+  background: rgba(102, 126, 234, 0.5) !important;
+  transform: translateY(-2px) scale(1.1);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.35);
+  color: #ffffff !important;
+}
+
+.edit-btn:hover .el-icon {
+  transform: rotate(-15deg) scale(1.2);
+}
+
+.status-btn {
+  background: rgba(17, 153, 142, 0.3) !important;
+  color: #11998e !important;
+  border: 1px solid rgba(17, 153, 142, 0.3) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(17, 153, 142, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.1);
+}
+
+.status-btn:hover {
+  background: rgba(17, 153, 142, 0.5) !important;
+  transform: translateY(-2px) scale(1.1);
+  box-shadow: 0 6px 20px rgba(17, 153, 142, 0.35);
+  color: #ffffff !important;
+}
+
+.status-btn:hover .el-icon {
+  transform: rotate(180deg) scale(1.2);
+}
+
+.status-btn.inactive {
+  background: rgba(235, 51, 73, 0.3) !important;
+  color: #eb3349 !important;
+  border: 1px solid rgba(235, 51, 73, 0.3) !important;
+  box-shadow: 0 2px 8px rgba(235, 51, 73, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.1);
+}
+
+.status-btn.inactive:hover {
+  background: rgba(235, 51, 73, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(235, 51, 73, 0.35);
+  color: #ffffff !important;
+}
+
 .pagination-wrapper {
   display: flex;
   justify-content: center;
-  padding-top: 24px;
-  margin-top: 24px;
+  padding-top: 20px;
+  margin-top: 20px;
   border-top: 1px solid var(--color-border);
 }
 
@@ -915,24 +893,23 @@ onMounted(() => {
   background: var(--color-text-primary);
 }
 
-/* Dialog */
 .product-dialog :deep(.el-dialog) {
-  border-radius: 20px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--color-bg-primary);
 }
 
 .product-dialog :deep(.el-dialog__header) {
   background: var(--color-bg-secondary);
-  padding: 20px 24px;
+  padding: 18px 24px;
   margin: 0;
   border-bottom: 1px solid var(--color-border);
 }
 
 .product-dialog :deep(.el-dialog__title) {
   color: var(--color-text-primary);
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 600;
+  font-size: 16px;
 }
 
 .product-dialog :deep(.el-dialog__headerbtn .el-dialog__close) {
@@ -944,56 +921,7 @@ onMounted(() => {
 }
 
 .product-dialog :deep(.el-dialog__body) {
-  padding: 24px;
-}
-
-.product-dialog :deep(.el-dialog__footer) {
-  padding: 16px 24px;
-  border-top: 1px solid var(--color-border);
-}
-
-/* Form */
-.product-form .form-row {
-  display: flex;
-  gap: 16px;
-}
-
-.product-form .form-row .el-form-item {
-  flex: 1;
-}
-
-.product-form .form-item-full {
-  width: 100%;
-}
-
-.product-form :deep(.el-form-item__label) {
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.full-width {
-  width: 100%;
-}
-
-.image-upload-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.image-preview {
-  width: 140px;
-  height: 140px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-}
-
-.image-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  padding: 20px;
 }
 
 .dialog-footer {
@@ -1002,47 +930,124 @@ onMounted(() => {
   gap: 12px;
 }
 
-/* Responsive */
-@media (max-width: 1200px) {
-  .product-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+.product-form :deep(.el-form-item__label) {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1600px) {
+  .product-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 1400px) {
+  .product-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 1024px) {
+  .product-list {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  .page-header {
-    flex-direction: column;
-    gap: 16px;
-    text-align: center;
+  .product-list {
+    grid-template-columns: 1fr;
   }
+}
+</style>
 
-  .header-stats {
-    order: 3;
-  }
+<style>
+/* 分类选择器样式 */
+.category-cascader :deep(.el-input__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--color-border) inset;
+  background: var(--color-bg-secondary);
+  transition: all var(--transition-fast);
+  padding: 8px 16px;
+}
 
-  .toolbar {
-    flex-direction: column;
-    gap: 16px;
-    align-items: stretch;
-  }
+.category-cascader :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--color-text-primary) inset;
+}
 
-  .search-section {
-    flex-wrap: wrap;
-  }
+.category-cascader :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--color-text-primary) inset, 0 0 0 4px rgba(102, 126, 234, 0.1);
+  background: var(--color-bg-primary);
+}
 
-  .search-input,
-  .filter-select {
-    width: 100%;
-  }
+.category-cascader :deep(.el-input__inner) {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
 
-  .product-grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px;
-  }
+.category-cascader :deep(.el-input__inner::placeholder) {
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
 
-  .product-form .form-row {
-    flex-direction: column;
-    gap: 0;
-  }
+/* 分类下拉弹出框样式 */
+.category-popper {
+  border-radius: 16px !important;
+  border: none !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+  overflow: hidden;
+}
+
+.category-popper .el-cascader-menu {
+  border: none;
+  background: var(--color-bg-primary);
+  padding: 8px 0;
+}
+
+.category-popper .el-cascader-menu__wrap {
+  max-height: 320px;
+}
+
+.category-popper .el-cascader-node {
+  margin: 2px 8px;
+  border-radius: 10px;
+  padding: 10px 16px;
+  transition: all var(--transition-fast);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.category-popper .el-cascader-node:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.category-popper .el-cascader-node.is-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.12) 100%);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.category-popper .el-cascader-node__postfix {
+  color: var(--color-text-tertiary);
+  transition: all var(--transition-fast);
+}
+
+.category-popper .el-cascader-node:hover .el-cascader-node__postfix,
+.category-popper .el-cascader-node.is-active .el-cascader-node__postfix {
+  color: var(--color-text-primary);
+  transform: translateX(3px);
+}
+
+.category-popper .el-cascader-menu:first-child {
+  border-right: 1px solid var(--color-border);
+}
+
+.category-popper .el-scrollbar__thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.category-popper .el-scrollbar__thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
 }
 </style>

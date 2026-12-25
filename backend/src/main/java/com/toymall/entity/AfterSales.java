@@ -38,4 +38,16 @@ public class AfterSales {
 
     @TableField(exist = false)
     private String orderNo;
+
+    @TableField(exist = false)
+    private String userNickname;
+
+    @TableField(exist = false)
+    private String userAvatar;
+
+    @TableField(exist = false)
+    private Integer quantity;
+
+    @TableField(exist = false)
+    private BigDecimal orderItemPrice;
 }

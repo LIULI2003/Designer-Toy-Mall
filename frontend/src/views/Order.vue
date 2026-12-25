@@ -309,8 +309,8 @@ const loadCartItems = async () => {
         router.push('/orders')
         return
       }
-      ElMessage.warning('购物车没有选中的商品')
-      router.push('/cart')
+      // 只提示不自动跳转，让用户自己返回购物车
+      ElMessage.warning('购物车没有选中的商品，请先返回购物车选择')
     }
   } catch (e) {
     console.error(e)
@@ -386,9 +386,21 @@ const handleConfirmPay = async () => {
     await payOrder(currentOrder.value.id, { payType: selectedPaymentMethod.value })
     ElMessage.success('支付成功')
     payDialogVisible.value = false
-    if (isBuyNow.value) {
-      sessionStorage.removeItem('buyNowItem')
+    
+    // 检查是从哪里来的
+    const buyFromProduct = sessionStorage.getItem('buyFromProduct')
+    if (buyFromProduct) {
+      // 从商品详情页立即购买来的
+      sessionStorage.removeItem('buyFromProduct')
+      sessionStorage.setItem('returnToProduct', buyFromProduct)
+    } else {
+      // 从购物车来的
+      if (isBuyNow.value) {
+        sessionStorage.removeItem('buyNowItem')
+      }
+      sessionStorage.setItem('fromPayment', 'true')
     }
+    
     router.push(`/orders?orderId=${currentOrder.value.id}&paid=true`)
   } catch (e) {
     console.error(e)

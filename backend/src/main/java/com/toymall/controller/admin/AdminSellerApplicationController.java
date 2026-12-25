@@ -59,4 +59,10 @@ public class AdminSellerApplicationController {
         counts.put("rejected", rejected);
         return Result.success(counts);
     }
+
+    @PostMapping("/{id}/generate-password")
+    public Result<SellerApplication> generatePassword(@PathVariable Long id) {
+        SellerApplication application = sellerApplicationService.generatePassword(id);
+        return Result.success(application);
+    }
 }

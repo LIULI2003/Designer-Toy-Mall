@@ -55,12 +55,24 @@ public class AdminProductController {
     @PutMapping("/status")
     public Result<Void> updateProductStatus(@RequestBody Map<String, Object> params) {
         Long productId = Long.valueOf(params.get("productId").toString());
-        Integer status = Integer.valueOf(params.get("status").toString());
+        
+        Object statusObj = params.get("status");
+        Boolean status;
+        if (statusObj instanceof Boolean) {
+            status = (Boolean) statusObj;
+        } else if (statusObj instanceof Integer) {
+            status = ((Integer) statusObj) == 1;
+        } else if (statusObj instanceof String) {
+            status = "1".equals(statusObj) || "true".equalsIgnoreCase((String) statusObj);
+        } else {
+            status = false;
+        }
+        
         Product product = productService.getById(productId);
         if (product == null) {
             throw new BusinessException("商品不存在");
         }
-        product.setStatus(status == 1);
+        product.setStatus(status);
         productService.updateById(product);
         return Result.success();
     }

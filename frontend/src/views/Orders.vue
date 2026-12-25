@@ -8,7 +8,7 @@
           <span class="logo-subtitle">Designer Toy Mall</span>
         </div>
 
-        <button class="back-btn" @click="router.go(-1)">
+        <button class="back-btn" @click="handleGoBack">
           <el-icon><ArrowLeft /></el-icon>
           <span>返回</span>
         </button>
@@ -120,11 +120,25 @@
                     确认收货
                   </button>
                   <button
+                    v-if="getStatusText(order.orderStatus) === '待收货'"
+                    class="btn btn-outline btn-sm"
+                    @click.stop="handleApplyAfterSales(order)"
+                  >
+                    申请售后
+                  </button>
+                  <button
                     v-if="getStatusText(order.orderStatus) === '已完成'"
                     class="btn btn-outline btn-sm"
                     @click.stop="handleApplyAfterSales(order)"
                   >
                     申请售后
+                  </button>
+                  <button
+                    v-if="order.trackingNo"
+                    class="btn btn-primary btn-sm"
+                    @click.stop="handleViewTracking(order)"
+                  >
+                    查看物流
                   </button>
                   <button
                     v-if="getStatusText(order.orderStatus) === '已完成'"
@@ -449,6 +463,13 @@
       :order-id="currentReviewItem.orderId"
       @success="handleReviewSuccess"
     />
+
+    <!-- 物流详情弹窗 -->
+    <TrackingDetail
+      :visible="trackingDialogVisible"
+      :order-id="currentTrackingOrderId"
+      @close="trackingDialogVisible = false"
+    />
   </div>
 
   <footer class="footer">
@@ -476,13 +497,37 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, ShoppingBag, Check, Wallet, Warning } from '@element-plus/icons-vue'
+import { ArrowLeft, ShoppingBag, Check, Wallet, Warning, Van } from '@element-plus/icons-vue'
 import { getOrderList, payOrder, confirmReceive, cancelOrder, getOrderDetail } from '@/api/order'
 import { createAfterSales } from '@/api/afterSales'
 import ReviewDialog from '@/components/ReviewDialog.vue'
+import TrackingDetail from './TrackingDetail.vue'
 
 const router = useRouter()
 const route = useRoute()
+
+// 返回按钮逻辑
+const handleGoBack = () => {
+  // 检查是否是从商品详情页立即购买后支付成功的
+  const returnToProduct = sessionStorage.getItem('returnToProduct')
+  if (returnToProduct) {
+    // 清除标记
+    sessionStorage.removeItem('returnToProduct')
+    // 标记是从订单页回到商品详情页的
+    sessionStorage.setItem('justBackFromOrder', 'true')
+    // 返回商品详情页，使用 replace 替换历史记录
+    router.replace(`/product/${returnToProduct}`)
+  } else if (sessionStorage.getItem('fromPayment') === 'true') {
+    // 从购物车支付成功的，返回首页
+    sessionStorage.removeItem('fromPayment')
+    router.replace('/')
+  } else if (window.history.length > 1) {
+    // 其他情况正常返回
+    router.go(-1)
+  } else {
+    router.replace('/')
+  }
+}
 
 const tabs = [
   { label: '全部订单', value: null },
@@ -537,12 +582,19 @@ const cancelOrderId = ref(null)
 const reviewDialogVisible = ref(false)
 const currentReviewItem = ref(null)
 
+// 物流详情弹窗
+const trackingDialogVisible = ref(false)
+const currentTrackingOrderId = ref(null)
+
 onMounted(async () => {
   // 检查URL参数是否有orderId，如果有则显示支付弹窗
   const orderId = route.query.orderId
   const paid = route.query.paid
+  
   if (orderId && !paid) {
     currentOrderId.value = orderId
+    // 清除 URL 中的 orderId 参数
+    router.replace({ query: { ...route.query, orderId: undefined } })
     // 获取订单详情以显示正确的支付金额
     try {
       const orderDetail = await getOrderDetail(orderId)
@@ -752,6 +804,11 @@ const handleOpenReview = (order, item) => {
 
 const handleReviewSuccess = () => {
   loadOrders()
+}
+
+const handleViewTracking = (order) => {
+  currentTrackingOrderId.value = order.id
+  trackingDialogVisible.value = true
 }
 </script>
 

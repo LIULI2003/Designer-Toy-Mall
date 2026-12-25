@@ -47,43 +47,40 @@
             class="after-sales-item"
             :style="{ animationDelay: `${index * 0.05}s` }"
           >
-            <div class="order-main">
+            <div class="item-image-section">
               <div class="product-images">
                 <div class="product-img">
                   <img :src="item.productImage || '/images/default-product.png'" :alt="item.productName" />
                 </div>
               </div>
-              <div class="order-info">
-                <div class="order-header">
-                  <span class="order-no">{{ item.afterSalesNo }}</span>
-                  <span class="order-time">{{ formatTime(item.createdAt) }}</span>
-                  <span :class="['status-tag', item.status?.toLowerCase()]">
-                    {{ getStatusText(item.status) }}
-                  </span>
-                </div>
-                <div class="product-name">
-                  {{ item.productName }}
-                </div>
-                <div class="user-row">
-                  <el-avatar :size="24" :src="item.userAvatar">
-                    {{ (item.username || 'U').charAt(0).toUpperCase() }}
-                  </el-avatar>
-                  <span class="username">{{ item.username || '用户' }}</span>
-                </div>
-                <div class="service-meta">
-                  <span class="meta-item">服务类型: </span>
-                  <span class="service-type-tag" :class="getTypeClass(item.type)">
-                    {{ getTypeText(item.type) }}
-                  </span>
-                  <span v-if="item.reason" class="meta-item">申请原因: {{ item.reason }}</span>
-                </div>
-              </div>
             </div>
-            <div class="order-side">
-              <div class="order-actions">
+            <div class="item-content">
+              <div class="item-header">
+                <span class="order-no">{{ item.afterSalesNo }}</span>
+                <span class="order-time">{{ formatTime(item.createdAt) }}</span>
+              </div>
+              <div class="product-name">
+                {{ item.productName }}
+              </div>
+              <div class="item-tags">
+                <span :class="['status-tag', item.status?.toLowerCase()]">
+                  {{ getStatusText(item.status) }}
+                </span>
+                <span class="service-type-tag" :class="getTypeClass(item.type)">
+                  {{ getTypeText(item.type) }}
+                </span>
+              </div>
+              <div class="item-meta">
+                <el-avatar :size="18" :src="item.avatar || item.userAvatar">
+                  {{ (item.userNickname || item.username || 'U').charAt(0).toUpperCase() }}
+                </el-avatar>
+                <span class="username">{{ item.userNickname || item.username || '用户' }}</span>
+                <span v-if="item.reason" class="reason">{{ item.reason }}</span>
+              </div>
+              <div class="item-actions">
                 <el-button type="primary" link @click="handleView(item)">
                   <el-icon><View /></el-icon>
-                  查看详情
+                  查看
                 </el-button>
                 <el-button
                   v-if="item.status === 'PENDING' || item.status === 'PROCESSING'"
@@ -91,7 +88,7 @@
                   @click="handleProcess(item)"
                 >
                   <el-icon><Edit /></el-icon>
-                  {{ item.status === 'PENDING' ? '去处理' : '继续处理' }}
+                  处理
                 </el-button>
               </div>
             </div>
@@ -514,20 +511,23 @@ onMounted(() => {
 
 .after-sales-list {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
 
 .after-sales-item {
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-secondary);
-  border-radius: 12px;
-  padding: 20px;
-  transition: all var(--transition-fast);
-  border: 1px solid var(--color-border);
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 0;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   animation: fadeInUp 0.4s ease-out both;
-  gap: 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  gap: 0;
 }
 
 @keyframes fadeInUp {
@@ -542,32 +542,153 @@ onMounted(() => {
 }
 
 .after-sales-item:hover {
-  border-color: var(--color-text-tertiary);
-  transform: translateY(-2px);
-  background: var(--color-bg-glass);
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px rgba(102, 126, 234, 0.2);
+  border-color: rgba(102, 126, 234, 0.3);
 }
 
-.order-main {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  flex: 1;
-  min-width: 0;
+.item-image-section {
+  width: 100%;
+  padding: 10px 10px 0 10px;
 }
 
 .product-images {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .product-img {
-  width: 60px;
-  height: 60px;
-  border-radius: 8px;
+  width: 45px;
+  height: 45px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+}
+
+.product-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-content {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px 10px;
+  gap: 6px;
+}
+
+.item-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-no {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  font-family: 'Courier New', monospace;
+}
+
+.order-time {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
+.product-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.status-tag {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.status-tag.pending,
+.status-tag.processing {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+
+.status-tag.approved,
+.status-tag.completed {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+}
+
+.status-tag.rejected {
+  background: rgba(245, 87, 108, 0.15);
+  color: #f5576c;
+}
+
+.service-type-tag {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.service-type-tag.refund {
+  background: rgba(245, 87, 108, 0.15);
+  color: #f5576c;
+}
+
+.service-type-tag.return {
+  background: rgba(102, 126, 234, 0.15);
+  color: #667eea;
+}
+
+.service-type-tag.exchange {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+}
+
+.item-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.username {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+
+.reason {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.item-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.item-actions .el-button {
+  padding: 4px 6px;
+  font-size: 11px;
 }
 
 .product-img img {

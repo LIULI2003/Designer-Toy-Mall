@@ -168,6 +168,19 @@ const loadMessages = async () => {
     const res = await getSellerMessages({ sellerId, page: 1, size: 100 })
     if (res.data?.records) {
       messages.value = res.data.records.map(msg => {
+        // 优先使用后端返回的订单数据
+        if (msg.orderData) {
+          const orderData = msg.orderData
+          return {
+            ...msg,
+            type: 'order',
+            orderNo: orderData.orderNo,
+            orderStatus: orderData.orderStatus,
+            payAmount: orderData.payAmount,
+            orderItems: orderData.orderItems || []
+          }
+        }
+        // 后备方案：使用 localStorage 缓存
         if (msg.content && msg.content.startsWith('【订单咨询】订单号：')) {
           const orderNoMatch = msg.content.match(/订单号：([A-Z0-9]+)/)
           const orderNo = orderNoMatch ? orderNoMatch[1] : null

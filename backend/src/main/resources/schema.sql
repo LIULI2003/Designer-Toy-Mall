@@ -95,6 +95,7 @@ CREATE TABLE `seller_messages` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '消息ID',
   `seller_id` bigint NOT NULL COMMENT '商家ID',
   `user_id` bigint DEFAULT NULL COMMENT '用户ID',
+  `order_id` bigint DEFAULT NULL COMMENT '订单ID',
   `sender_type` varchar(20) NOT NULL COMMENT '发送者类型: ADMIN-管理员, SELLER-商家, USER-用户',
   `content` text NOT NULL COMMENT '消息内容',
   `is_read` tinyint(1) DEFAULT 0 COMMENT '是否已读 0-未读 1-已读',
@@ -102,6 +103,7 @@ CREATE TABLE `seller_messages` (
   PRIMARY KEY (`id`),
   KEY `idx_seller_id` (`seller_id`),
   KEY `idx_user_id` (`user_id`),
+  KEY `idx_order_id` (`order_id`),
   KEY `idx_sender_type` (`sender_type`),
   KEY `idx_is_read` (`is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商家消息表';
@@ -200,6 +202,9 @@ CREATE TABLE `orders` (
   `receive_time` datetime DEFAULT NULL COMMENT '收货时间',
   `tracking_no` varchar(100) DEFAULT NULL COMMENT '物流单号',
   `tracking_company` varchar(100) DEFAULT NULL COMMENT '物流公司',
+  `warehouse_id` bigint DEFAULT NULL COMMENT '发货仓库ID',
+  `warehouse_name` varchar(100) DEFAULT NULL COMMENT '发货仓库名称',
+  `warehouse_address` varchar(255) DEFAULT NULL COMMENT '发货仓库地址',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -284,6 +289,147 @@ CREATE TABLE `after_sales` (
   KEY `idx_user_id` (`user_id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='售后表';
+
+-- ----------------------------
+-- Table structure for warehouse_addresses
+-- ----------------------------
+DROP TABLE IF EXISTS `warehouse_addresses`;
+CREATE TABLE `warehouse_addresses` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '仓库地址ID',
+  `name` varchar(100) NOT NULL COMMENT '仓库名称（如：北京仓库）',
+  `province` varchar(50) NOT NULL COMMENT '省份',
+  `city` varchar(50) NOT NULL COMMENT '城市（省会城市）',
+  `address` varchar(255) NOT NULL COMMENT '详细地址',
+  `contact_person` varchar(50) DEFAULT NULL COMMENT '联系人',
+  `contact_phone` varchar(20) DEFAULT NULL COMMENT '联系电话',
+  `sort_order` int DEFAULT 0 COMMENT '排序',
+  `status` tinyint(1) DEFAULT 1 COMMENT '状态 1-启用 0-禁用',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='仓库地址表';
+
+-- ----------------------------
+-- Table structure for seller_users（商家登录账号）
+-- 说明：SellerUserService 在启动时（@PostConstruct）会读写这张表，
+--       缺表会导致应用启动直接失败，所以必须随 schema 一起创建。
+-- ----------------------------
+DROP TABLE IF EXISTS `seller_users`;
+CREATE TABLE `seller_users` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '商家用户ID',
+  `seller_id` bigint NOT NULL COMMENT '关联商家ID',
+  `username` varchar(50) NOT NULL COMMENT '用户名',
+  `password` varchar(255) NOT NULL COMMENT '密码',
+  `nickname` varchar(50) DEFAULT NULL COMMENT '昵称',
+  `avatar` varchar(255) DEFAULT NULL COMMENT '头像',
+  `phone` varchar(20) DEFAULT NULL COMMENT '手机号',
+  `email` varchar(100) DEFAULT NULL COMMENT '邮箱',
+  `status` tinyint(1) DEFAULT 1 COMMENT '状态 1-正常 0-禁用',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`),
+  KEY `idx_seller_id` (`seller_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商家用户表';
+
+-- ----------------------------
+-- Table structure for seller_applications（商家入驻申请）
+-- ----------------------------
+DROP TABLE IF EXISTS `seller_applications`;
+CREATE TABLE `seller_applications` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint DEFAULT NULL,
+  `username` varchar(100) DEFAULT NULL,
+  `phone` varchar(50) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `seller_name` varchar(200) DEFAULT NULL,
+  `brand_name` varchar(200) DEFAULT NULL,
+  `logo` varchar(500) DEFAULT NULL,
+  `business_license` varchar(500) DEFAULT NULL,
+  `id_card` varchar(100) DEFAULT NULL,
+  `status` varchar(20) DEFAULT NULL,
+  `reject_reason` varchar(500) DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  `password` varchar(20) DEFAULT NULL COMMENT '密码',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商家入驻申请表';
+
+-- ----------------------------
+-- Table structure for product_reviews（商品评价）
+-- ----------------------------
+DROP TABLE IF EXISTS `product_reviews`;
+CREATE TABLE `product_reviews` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '评价ID',
+  `product_id` bigint NOT NULL COMMENT '商品ID',
+  `order_id` bigint DEFAULT NULL COMMENT '订单ID',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `seller_id` bigint DEFAULT NULL COMMENT '商家ID',
+  `rating` int NOT NULL DEFAULT 5 COMMENT '评分 1-5',
+  `content` text COMMENT '评价内容',
+  `images` varchar(1000) DEFAULT NULL COMMENT '评价图片',
+  `images_data` longtext COMMENT '评论图片Base64数据（JSON数组）',
+  `reply_content` text COMMENT '商家回复内容',
+  `is_show` tinyint(1) DEFAULT 1 COMMENT '是否展示',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_seller_id` (`seller_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商品评价表';
+
+-- ----------------------------
+-- Table structure for order_trackings（订单物流轨迹）
+-- ----------------------------
+DROP TABLE IF EXISTS `order_trackings`;
+CREATE TABLE `order_trackings` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '物流轨迹ID',
+  `order_id` bigint NOT NULL COMMENT '订单ID',
+  `order_no` varchar(50) NOT NULL COMMENT '订单号',
+  `tracking_no` varchar(100) DEFAULT NULL COMMENT '物流单号',
+  `status` varchar(50) DEFAULT NULL COMMENT '物流状态',
+  `location` varchar(200) DEFAULT NULL COMMENT '位置',
+  `latitude` decimal(10,6) DEFAULT NULL COMMENT '纬度',
+  `longitude` decimal(10,6) DEFAULT NULL COMMENT '经度',
+  `description` varchar(500) DEFAULT NULL COMMENT '描述',
+  `remark` varchar(200) DEFAULT NULL COMMENT '备注',
+  `sort_order` int DEFAULT 0 COMMENT '排序',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_order_id` (`order_id`),
+  KEY `idx_order_no` (`order_no`),
+  KEY `idx_tracking_no` (`tracking_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订单物流轨迹表';
+
+-- ----------------------------
+-- Insert default warehouse addresses (省会城市)
+-- ----------------------------
+INSERT INTO `warehouse_addresses` (`name`, `province`, `city`, `address`, `contact_person`, `contact_phone`, `sort_order`, `status`) VALUES
+('北京仓库', '北京市', '北京市', '北京市朝阳区建国路88号SOHO现代城', '张经理', '13800138001', 1, 1),
+('上海仓库', '上海市', '上海市', '上海市浦东新区世纪大道1000号', '李经理', '13800138002', 2, 1),
+('天津仓库', '天津市', '天津市', '天津市和平区南京路189号', '王经理', '13800138003', 3, 1),
+('重庆仓库', '重庆市', '重庆市', '重庆市渝中区解放碑步行街88号', '刘经理', '13800138004', 4, 1),
+('石家庄仓库', '河北省', '石家庄市', '石家庄市长安区中山东路322号', '赵经理', '13800138005', 5, 1),
+('太原仓库', '山西省', '太原市', '太原市迎泽区迎泽大街180号', '孙经理', '13800138006', 6, 1),
+('沈阳仓库', '辽宁省', '沈阳市', '沈阳市和平区和平南大街28号', '周经理', '13800138007', 7, 1),
+('长春仓库', '吉林省', '长春市', '长春市朝阳区人民大街101号', '吴经理', '13800138008', 8, 1),
+('哈尔滨仓库', '黑龙江省', '哈尔滨市', '哈尔滨市南岗区东大直街323号', '郑经理', '13800138009', 9, 1),
+('南京仓库', '江苏省', '南京市', '南京市玄武区中山路18号', '钱经理', '13800138010', 10, 1),
+('杭州仓库', '浙江省', '杭州市', '杭州市上城区延安路358号', '陈经理', '13800138011', 11, 1),
+('合肥仓库', '安徽省', '合肥市', '合肥市庐阳区长江路369号', '褚经理', '13800138012', 12, 1),
+('福州仓库', '福建省', '福州市', '福州市鼓楼区五四路100号', '卫经理', '13800138013', 13, 1),
+('南昌仓库', '江西省', '南昌市', '南昌市东湖区八一大道266号', '蒋经理', '13800138014', 14, 1),
+('济南仓库', '山东省', '济南市', '济南市历下区经十路123号', '沈经理', '13800138015', 15, 1),
+('郑州仓库', '河南省', '郑州市', '郑州市金水区金水路106号', '韩经理', '13800138016', 16, 1),
+('武汉仓库', '湖北省', '武汉市', '武汉市武昌区中北路1号', '杨经理', '13800138017', 17, 1),
+('长沙仓库', '湖南省', '长沙市', '长沙市雨花区韶山中路1号', '朱经理', '13800138018', 18, 1),
+('广州仓库', '广东省', '广州市', '广州市天河区天河路385号', '秦经理', '13800138019', 19, 1),
+('成都仓库', '四川省', '成都市', '成都市锦江区人民南路二段1号', '尤经理', '13800138020', 20, 1),
+('昆明仓库', '云南省', '昆明市', '昆明市五华区人民中路28号', '许经理', '13800138021', 21, 1),
+('西安仓库', '陕西省', '西安市', '西安市新城区解放路1号', '何经理', '13800138022', 22, 1),
+('兰州仓库', '甘肃省', '兰州市', '兰州市城关区东方红广场1号', '吕经理', '13800138023', 23, 1);
 
 -- ----------------------------
 -- Insert default admin user (password: admin123)

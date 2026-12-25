@@ -63,6 +63,12 @@ public class ProductController {
         return Result.success(list);
     }
 
+    @GetMapping("/products/{id}/related")
+    public Result<List<Product>> getRelatedProducts(@PathVariable Long id) {
+        List<Product> list = productService.getRelatedProducts(id, 8);
+        return Result.success(list);
+    }
+
     @GetMapping("/products/{id}/reviews")
     public Result<Map<String, Object>> getProductReviews(
             @PathVariable Long id,

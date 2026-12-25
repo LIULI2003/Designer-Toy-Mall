@@ -182,6 +182,11 @@ const routes = [
         component: () => import('@/views/seller/SellerConsultationManage.vue')
       },
       {
+        path: 'consultations/:id',
+        name: 'SellerChatDetail',
+        component: () => import('@/views/seller/SellerChatDetail.vue')
+      },
+      {
         path: 'after-sales',
         name: 'SellerAfterSalesManage',
         component: () => import('@/views/seller/SellerAfterSalesManage.vue')

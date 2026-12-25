@@ -31,6 +31,9 @@ public class Order {
     private LocalDateTime receiveTime;
     private String trackingNo;
     private String trackingCompany;
+    private Long warehouseId;
+    private String warehouseName;
+    private String warehouseAddress;
     
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

@@ -2,12 +2,18 @@ package com.toymall.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.toymall.entity.Order;
+import com.toymall.entity.OrderItem;
 import com.toymall.entity.Product;
 import com.toymall.entity.Seller;
 import com.toymall.entity.SellerMessage;
+import com.toymall.entity.User;
+import com.toymall.mapper.OrderMapper;
+import com.toymall.mapper.OrderItemMapper;
 import com.toymall.mapper.ProductMapper;
 import com.toymall.mapper.SellerMapper;
 import com.toymall.mapper.SellerMessageMapper;
+import com.toymall.mapper.UserMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +41,15 @@ public class SellerController {
 
     @Autowired
     private com.toymall.mapper.AfterSalesMapper afterSalesMapper;
+
+    @Autowired
+    private OrderMapper orderMapper;
+
+    @Autowired
+    private OrderItemMapper orderItemMapper;
+
+    @Autowired
+    private UserMapper userMapper;
 
     @GetMapping
     public Map<String, Object> list(
@@ -189,17 +204,41 @@ public class SellerController {
     public Map<String, Object> getAfterSalesList(
             HttpServletRequest request,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer size) {
         Long sellerId = (Long) request.getAttribute("sellerId");
 
         Page<com.toymall.entity.AfterSales> pageInfo = new Page<>(page, size);
         LambdaQueryWrapper<com.toymall.entity.AfterSales> wrapper = new LambdaQueryWrapper<>();
+        
+        if (sellerId == null) {
+            Map<String, Object> res = new HashMap<>();
+            res.put("code", 200);
+            res.put("data", new java.util.ArrayList<>());
+            res.put("total", 0L);
+            return res;
+        }
+        
         wrapper.eq(com.toymall.entity.AfterSales::getSellerId, sellerId);
+        
         if (status != null && !status.isEmpty()) {
             wrapper.eq(com.toymall.entity.AfterSales::getStatus, status);
         }
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            wrapper.and(w -> w.like(com.toymall.entity.AfterSales::getAfterSalesNo, keyword)
+                    .or().like(com.toymall.entity.AfterSales::getReason, keyword));
+        }
+        if (startDate != null && !startDate.isEmpty()) {
+            wrapper.ge(com.toymall.entity.AfterSales::getCreatedAt, startDate + " 00:00:00");
+        }
+        if (endDate != null && !endDate.isEmpty()) {
+            wrapper.le(com.toymall.entity.AfterSales::getCreatedAt, endDate + " 23:59:59");
+        }
         wrapper.orderByDesc(com.toymall.entity.AfterSales::getCreatedAt);
+        
         Page<com.toymall.entity.AfterSales> result = afterSalesMapper.selectPage(pageInfo, wrapper);
 
         for (com.toymall.entity.AfterSales as : result.getRecords()) {
@@ -209,9 +248,30 @@ public class SellerController {
                     as.setProductName(product.getName());
                     as.setProductImage(product.getImage());
                 }
+                LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+                itemWrapper.eq(OrderItem::getOrderId, as.getOrderId())
+                           .eq(OrderItem::getProductId, as.getProductId());
+                OrderItem orderItem = orderItemMapper.selectOne(itemWrapper);
+                if (orderItem != null) {
+                    as.setQuantity(orderItem.getQuantity());
+                    as.setOrderItemPrice(orderItem.getPrice());
+                }
+            }
+            if (as.getOrderId() != null) {
+                Order order = orderMapper.selectById(as.getOrderId());
+                if (order != null) {
+                    as.setOrderNo(order.getOrderNo());
+                }
+            }
+            if (as.getUserId() != null) {
+                User user = userMapper.selectById(as.getUserId());
+                if (user != null) {
+                    as.setUserNickname(user.getNickname());
+                    as.setUserAvatar(user.getAvatar());
+                }
             }
         }
-
+        
         Map<String, Object> res = new HashMap<>();
         res.put("code", 200);
         res.put("data", result.getRecords());
@@ -230,14 +290,23 @@ public class SellerController {
 
         long total = afterSalesMapper.selectCount(wrapper);
 
-        wrapper.eq(com.toymall.entity.AfterSales::getStatus, "PENDING");
-        long pending = afterSalesMapper.selectCount(wrapper);
+        long pending = afterSalesMapper.selectCount(wrapper.clone());
+        LambdaQueryWrapper<com.toymall.entity.AfterSales> pendingWrapper = new LambdaQueryWrapper<>();
+        pendingWrapper.eq(com.toymall.entity.AfterSales::getSellerId, sellerId)
+                      .eq(com.toymall.entity.AfterSales::getStatus, "PENDING");
+        pending = afterSalesMapper.selectCount(pendingWrapper);
 
-        wrapper.eq(com.toymall.entity.AfterSales::getStatus, "COMPLETED");
-        long completed = afterSalesMapper.selectCount(wrapper);
+        long completed = afterSalesMapper.selectCount(wrapper.clone());
+        LambdaQueryWrapper<com.toymall.entity.AfterSales> completedWrapper = new LambdaQueryWrapper<>();
+        completedWrapper.eq(com.toymall.entity.AfterSales::getSellerId, sellerId)
+                         .eq(com.toymall.entity.AfterSales::getStatus, "COMPLETED");
+        completed = afterSalesMapper.selectCount(completedWrapper);
 
-        wrapper.eq(com.toymall.entity.AfterSales::getStatus, "REJECTED");
-        long rejected = afterSalesMapper.selectCount(wrapper);
+        long rejected = afterSalesMapper.selectCount(wrapper.clone());
+        LambdaQueryWrapper<com.toymall.entity.AfterSales> rejectedWrapper = new LambdaQueryWrapper<>();
+        rejectedWrapper.eq(com.toymall.entity.AfterSales::getSellerId, sellerId)
+                       .eq(com.toymall.entity.AfterSales::getStatus, "REJECTED");
+        rejected = afterSalesMapper.selectCount(rejectedWrapper);
 
         Map<String, Object> res = new HashMap<>();
         res.put("code", 200);

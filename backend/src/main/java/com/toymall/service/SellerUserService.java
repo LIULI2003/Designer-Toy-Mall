@@ -26,7 +26,6 @@ public class SellerUserService extends ServiceImpl<SellerUserMapper, SellerUser>
     public void initSellerUsers() {
         String password = "seller123";
         String encodedPassword = passwordEncoder.encode(password);
-        System.out.println("Generated BCrypt hash for '" + password + "': " + encodedPassword);
 
         LambdaQueryWrapper<SellerUser> wrapper = new LambdaQueryWrapper<SellerUser>().eq(SellerUser::getUsername, "popmart_admin");
         SellerUser existingUser = baseMapper.selectOne(wrapper);
@@ -39,11 +38,9 @@ public class SellerUserService extends ServiceImpl<SellerUserMapper, SellerUser>
             sellerUser.setNickname("POP MART管理员");
             sellerUser.setStatus(1);
             baseMapper.insert(sellerUser);
-            System.out.println("Created seller user: popmart_admin with password: " + password);
         } else {
             existingUser.setPassword(encodedPassword);
             baseMapper.updateById(existingUser);
-            System.out.println("Updated seller user: popmart_admin password to: " + password);
         }
 
         LambdaQueryWrapper<SellerUser> wrapper2 = new LambdaQueryWrapper<SellerUser>().eq(SellerUser::getUsername, "dimoo_admin");

@@ -36,6 +36,10 @@ public class CartService extends ServiceImpl<CartMapper, Cart> {
         for (Cart cart : carts) {
             Product product = productMapper.selectById(cart.getProductId());
             cart.setProduct(product);
+            
+            if (cart.getChecked() == null) {
+                cart.setChecked(true);
+            }
         }
 
         if (!carts.isEmpty()) {

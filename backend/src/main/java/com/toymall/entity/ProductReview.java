@@ -30,6 +30,9 @@ public class ProductReview {
     private String productName;
 
     @TableField(exist = false)
+    private String productImage;
+
+    @TableField(exist = false)
     private String username;
 
     @TableField(exist = false)

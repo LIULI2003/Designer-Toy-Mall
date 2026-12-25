@@ -2,11 +2,14 @@ package com.toymall.controller.admin;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.toymall.entity.Product;
 import com.toymall.entity.Seller;
 import com.toymall.entity.SellerMessage;
+import com.toymall.mapper.ProductMapper;
 import com.toymall.mapper.SellerMapper;
 import com.toymall.mapper.SellerMessageMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -22,6 +25,9 @@ public class AdminSellerController {
 
     @Autowired
     private SellerMessageMapper sellerMessageMapper;
+
+    @Autowired
+    private ProductMapper productMapper;
 
     @GetMapping
     public Map<String, Object> list(
@@ -78,6 +84,24 @@ public class AdminSellerController {
     @PutMapping
     public Map<String, Object> update(@RequestBody Seller seller) {
         sellerMapper.updateById(seller);
+        
+        // 同步更新该商家下所有商品的品牌信息
+        Seller updatedSeller = sellerMapper.selectById(seller.getId());
+        if (updatedSeller != null) {
+            String brandName = StringUtils.hasText(updatedSeller.getBrandName()) 
+                ? updatedSeller.getBrandName() 
+                : updatedSeller.getSellerName();
+            
+            LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(Product::getSellerId, updatedSeller.getId());
+            List<Product> products = productMapper.selectList(wrapper);
+            
+            for (Product product : products) {
+                product.setBrand(brandName);
+                productMapper.updateById(product);
+            }
+        }
+        
         Map<String, Object> res = new HashMap<>();
         res.put("code", 200);
         res.put("message", "修改成功");

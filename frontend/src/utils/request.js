@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import router from '@/router'
+import { isSilentRequest } from './auth'
 
 const request = axios.create({
   baseURL: '/api',
@@ -35,6 +36,8 @@ request.interceptors.request.use(
   }
 )
 
+let loginDialogVisible = false // 防重复弹窗标记
+
 const isPublicEndpoint = (url) => {
   if (!url) return false
   const publicPatterns = [
@@ -42,13 +45,14 @@ const isPublicEndpoint = (url) => {
     '/categories',
     '/banners',
     '/sellers',
-    '/favorite/check'
+    '/favorite/check',
+    '/warehouses'
   ]
   return publicPatterns.some(pattern => url.includes(pattern))
 }
 
 const handleUnauthorized = (isAdminRequest, isSellerRequest, url) => {
-  if (isPublicEndpoint(url)) {
+  if (isPublicEndpoint(url) || isSilentRequest(url)) {
     return
   }
   if (isAdminRequest) {
@@ -63,14 +67,17 @@ const handleUnauthorized = (isAdminRequest, isSellerRequest, url) => {
     localStorage.removeItem('token')
     localStorage.removeItem('userInfo')
     const currentPath = window.location.hash.replace('#', '')
-    if (currentPath !== '#/login' && currentPath !== '#/register') {
+    if (currentPath !== '#/login' && currentPath !== '#/register' && !loginDialogVisible) {
+      loginDialogVisible = true
       ElMessageBox.confirm('您需要登录才能继续操作', '登录提示', {
         confirmButtonText: '去登录',
         cancelButtonText: '返回首页',
         type: 'warning'
       }).then(() => {
+        loginDialogVisible = false
         router.push({ path: '/login', query: { redirect: currentPath } })
       }).catch(() => {
+        loginDialogVisible = false
         router.push('/')
       })
     }

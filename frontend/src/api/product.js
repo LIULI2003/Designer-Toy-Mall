@@ -5,7 +5,6 @@ export function getProductList(params) {
 }
 
 export function getProductDetail(id) {
-  console.log('Calling getProductDetail with id:', id)
   return get(`/products/${id}`)
 }
 
@@ -19,4 +18,8 @@ export function getNewProducts(params) {
 
 export function getRecommendProducts(params) {
   return get('/products/recommend', params)
+}
+
+export function getRelatedProducts(id) {
+  return get(`/products/${id}/related`)
 }

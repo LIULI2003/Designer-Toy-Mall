@@ -6,10 +6,14 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.toymall.common.BusinessException;
 import com.toymall.entity.AfterSales;
 import com.toymall.entity.Order;
+import com.toymall.entity.OrderItem;
 import com.toymall.entity.Product;
+import com.toymall.entity.User;
 import com.toymall.mapper.AfterSalesMapper;
+import com.toymall.mapper.OrderItemMapper;
 import com.toymall.mapper.OrderMapper;
 import com.toymall.mapper.ProductMapper;
+import com.toymall.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,21 +28,52 @@ public class AfterSalesService extends ServiceImpl<AfterSalesMapper, AfterSales>
 
     private final OrderMapper orderMapper;
     private final ProductMapper productMapper;
+    private final OrderItemMapper orderItemMapper;
+    private final UserMapper userMapper;
 
-    @Transactional
-    public AfterSales createAfterSales(Long userId, AfterSales afterSales) {
-        Order order = orderMapper.selectById(afterSales.getOrderId());
-        if (order == null || !order.getUserId().equals(userId)) {
-            throw new BusinessException("订单不存在");
-        }
-
-        afterSales.setAfterSalesNo(generateAfterSalesNo());
-        afterSales.setUserId(userId);
-        afterSales.setStatus("PENDING");
-
-        baseMapper.insert(afterSales);
-        return afterSales;
+   @Transactional
+public AfterSales createAfterSales(Long userId, AfterSales afterSales) {    
+    Order order = orderMapper.selectById(afterSales.getOrderId());
+    if (order == null || !order.getUserId().equals(userId)) {
+        throw new BusinessException("订单不存在");
     }
+
+    // 查找订单项获取sellerId
+    LambdaQueryWrapper<OrderItem> orderItemWrapper = new LambdaQueryWrapper<>();
+    orderItemWrapper.eq(OrderItem::getOrderId, afterSales.getOrderId())
+                   .eq(OrderItem::getProductId, afterSales.getProductId());
+    OrderItem orderItem = orderItemMapper.selectOne(orderItemWrapper);
+    
+    Long sellerId = null;
+    
+    if (orderItem != null) {
+        if (orderItem.getSellerId() != null) {
+            sellerId = orderItem.getSellerId();
+        } else {
+            // 尝试从商品信息中获取商家ID
+            Product product = productMapper.selectById(afterSales.getProductId());
+            if (product != null && product.getSellerId() != null) {
+                sellerId = product.getSellerId();
+            }
+        }
+    } else {
+        Product product = productMapper.selectById(afterSales.getProductId());
+        if (product != null && product.getSellerId() != null) {
+            sellerId = product.getSellerId();
+        }
+    }
+    
+    if (sellerId != null) {
+        afterSales.setSellerId(sellerId);
+    }
+
+    afterSales.setAfterSalesNo(generateAfterSalesNo());
+    afterSales.setUserId(userId);
+    afterSales.setStatus("PENDING");
+
+    baseMapper.insert(afterSales);
+    return afterSales;
+}
 
     public Page<AfterSales> getAfterSalesList(Long userId, String status, Integer page, Integer size) {
         Page<AfterSales> pageParam = new Page<>(page, size);
@@ -79,6 +114,11 @@ public class AfterSalesService extends ServiceImpl<AfterSalesMapper, AfterSales>
             Order order = orderMapper.selectById(as.getOrderId());
             if (order != null) {
                 as.setOrderNo(order.getOrderNo());
+                User user = userMapper.selectById(order.getUserId());
+                if (user != null) {
+                    as.setUserNickname(user.getNickname() != null ? user.getNickname() : user.getUsername());
+                    as.setUserAvatar(user.getAvatar());
+                }
             }
         }
 

@@ -1,9 +1,13 @@
 package com.toymall.controller;
 
 import com.toymall.common.Result;
+import com.toymall.entity.Order;
+import com.toymall.entity.OrderItem;
 import com.toymall.entity.Product;
 import com.toymall.entity.SellerMessage;
 import com.toymall.entity.SellerUser;
+import com.toymall.mapper.OrderItemMapper;
+import com.toymall.mapper.OrderMapper;
 import com.toymall.mapper.ProductMapper;
 import com.toymall.mapper.SellerMessageMapper;
 import com.toymall.mapper.SellerUserMapper;
@@ -17,6 +21,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 @RestController
@@ -28,6 +34,10 @@ public class UserMessageController {
     private final SellerMessageMapper sellerMessageMapper;
     private final ProductMapper productMapper;
     private final SellerUserMapper sellerUserMapper;
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
+
+    private static final Pattern ORDER_NO_PATTERN = Pattern.compile("【订单咨询】订单号：([A-Z0-9]+)");
 
     @PostMapping("/to-seller/{productId}")
     public Result<SellerMessage> sendToSeller(
@@ -66,6 +76,23 @@ public class UserMessageController {
         message.setSenderType("USER");
         message.setContent(params.get("content"));
         message.setIsRead(0);
+
+        // 如果是订单咨询消息，解析并保存orderId
+        String content = params.get("content");
+        if (content != null && content.startsWith("【订单咨询】订单号：")) {
+            Matcher matcher = ORDER_NO_PATTERN.matcher(content);
+            if (matcher.find()) {
+                String orderNo = matcher.group(1);
+                LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+                orderWrapper.eq(Order::getOrderNo, orderNo);
+                Order order = orderMapper.selectOne(orderWrapper);
+                if (order != null) {
+                    message.setOrderId(order.getId());
+                    log.info("订单咨询消息，关联订单: orderId={}, orderNo={}", order.getId(), orderNo);
+                }
+            }
+        }
+
         sellerMessageMapper.insert(message);
 
         log.info("消息发送成功, messageId={}, sellerId={}, userId={}, content={}", 
@@ -95,6 +122,27 @@ public class UserMessageController {
 
         List<SellerMessage> messages = sellerMessageMapper.selectList(wrapper);
         log.info("获取到 {} 条消息", messages.size());
+
+        // 为每条消息补充订单数据（如果有orderId）
+        for (SellerMessage msg : messages) {
+            if (msg.getOrderId() != null) {
+                try {
+                    Order order = orderMapper.selectById(msg.getOrderId());
+                    if (order != null) {
+                        // 查询订单项
+                        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+                        itemWrapper.eq(OrderItem::getOrderId, order.getId());
+                        List<OrderItem> orderItems = orderItemMapper.selectList(itemWrapper);
+                        order.setOrderItems(orderItems);
+                        
+                        // 将订单数据设置到消息对象中
+                        msg.setOrderData(order);
+                    }
+                } catch (Exception e) {
+                    log.error("获取订单数据失败，orderId={}", msg.getOrderId(), e);
+                }
+            }
+        }
 
         LambdaQueryWrapper<SellerMessage> unreadWrapper = new LambdaQueryWrapper<>();
         unreadWrapper.eq(SellerMessage::getSellerId, sellerId)

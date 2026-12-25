@@ -19,8 +19,10 @@ import com.toymall.entity.Category;
 import com.toymall.entity.ProductReview;
 import com.toymall.entity.SellerMessage;
 import com.toymall.entity.User;
+import com.toymall.entity.AfterSales;
 import com.toymall.service.OrderService;
 import com.toymall.service.ProductService;
+import com.toymall.mapper.AfterSalesMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +51,7 @@ public class SellerPortalController {
     private final SellerMessageMapper sellerMessageMapper;
     private final UserMapper userMapper;
     private final CategoryMapper categoryMapper;
+    private final AfterSalesMapper afterSalesMapper;
 
     @GetMapping("/info")
     public Result<Map<String, Object>> getSellerInfo(HttpServletRequest request) {
@@ -89,6 +92,11 @@ public class SellerPortalController {
         wrapper.orderByDesc(Product::getCreatedAt);
         Page<Product> result = productMapper.selectPage(pageInfo, wrapper);
 
+        // 设置每个商品的mainImage字段
+        for (Product product : result.getRecords()) {
+            product.setMainImage(product.getImage());
+        }
+
         Map<String, Object> data = new HashMap<>();
         data.put("records", result.getRecords());
         data.put("total", result.getTotal());
@@ -104,7 +112,16 @@ public class SellerPortalController {
         Long sellerId = (Long) request.getAttribute("sellerId");
         product.setSellerId(sellerId);
         product.setStatus(true);
+        
+        // 兼容前端传的是mainImage字段，映射到数据库image字段
+        if (product.getMainImage() != null) {
+            product.setImage(product.getMainImage());
+        }
+        
         productMapper.insert(product);
+        
+        // 设置返回的mainImage字段
+        product.setMainImage(product.getImage());
         return Result.success(product);
     }
 
@@ -125,7 +142,12 @@ public class SellerPortalController {
         if (product.getPrice() != null) existing.setPrice(product.getPrice());
         if (product.getOriginalPrice() != null) existing.setOriginalPrice(product.getOriginalPrice());
         if (product.getStock() != null) existing.setStock(product.getStock());
-        if (product.getImage() != null) existing.setImage(product.getImage());
+        // 兼容mainImage和image两个字段
+        if (product.getMainImage() != null) {
+            existing.setImage(product.getMainImage());
+        } else if (product.getImage() != null) {
+            existing.setImage(product.getImage());
+        }
         if (product.getImages() != null) existing.setImages(product.getImages());
         if (product.getCategoryId() != null) existing.setCategoryId(product.getCategoryId());
         if (product.getIsHot() != null) existing.setIsHot(product.getIsHot());
@@ -135,6 +157,7 @@ public class SellerPortalController {
         if (product.getBrand() != null) existing.setBrand(product.getBrand());
 
         productMapper.updateById(existing);
+        existing.setMainImage(existing.getImage());
         return Result.success(existing);
     }
 
@@ -163,8 +186,17 @@ public class SellerPortalController {
             return Result.error(403, "无权操作此商品");
         }
 
-        Integer statusInt = (Integer) params.get("status");
-        Boolean status = statusInt != null && statusInt == 1;
+        Object statusObj = params.get("status");
+        Boolean status;
+        if (statusObj instanceof Boolean) {
+            status = (Boolean) statusObj;
+        } else if (statusObj instanceof Integer) {
+            status = ((Integer) statusObj) == 1;
+        } else if (statusObj instanceof String) {
+            status = "1".equals(statusObj) || "true".equalsIgnoreCase((String) statusObj);
+        } else {
+            status = false;
+        }
         existing.setStatus(status);
         productMapper.updateById(existing);
         return Result.success(null);
@@ -268,10 +300,11 @@ public class SellerPortalController {
     @PostMapping("/orders/{id}/deliver")
     public Result<Order> deliveryOrder(
             @PathVariable Long id,
-            @RequestBody Map<String, String> params) {
-        String trackingNo = params.get("trackingNo");
-        String trackingCompany = params.get("trackingCompany");
-        Order order = orderService.deliveryOrder(id, trackingNo, trackingCompany);
+            @RequestBody Map<String, Object> params) {
+        String trackingNo = (String) params.get("trackingNo");
+        String trackingCompany = (String) params.get("trackingCompany");
+        Long warehouseId = params.get("warehouseId") != null ? Long.valueOf(params.get("warehouseId").toString()) : null;
+        Order order = orderService.deliveryOrder(id, trackingNo, trackingCompany, warehouseId);
         return Result.success(order);
     }
 
@@ -642,6 +675,12 @@ public class SellerPortalController {
             Product product = productMapper.selectById(review.getProductId());
             if (product != null) {
                 review.setProductName(product.getName());
+                review.setProductImage(product.getImage());
+            }
+            User user = userMapper.selectById(review.getUserId());
+            if (user != null) {
+                review.setUsername(user.getUsername());
+                review.setAvatar(user.getAvatar());
             }
         }
 
@@ -780,7 +819,7 @@ public class SellerPortalController {
             records = new ArrayList<>();
         }
 
-        // 填充用户信息
+        // 填充用户信息和订单数据
         for (SellerMessage msg : records) {
             User user = userMapper.selectById(msg.getUserId());
             if (user != null) {
@@ -790,6 +829,56 @@ public class SellerPortalController {
             } else {
                 msg.setUsername("未知用户");
                 msg.setNickname("未知用户");
+            }
+            
+            // 优先使用 orderId 字段查询订单，如果没有则尝试从内容解析
+            if (msg.getOrderId() != null) {
+                Order order = orderMapper.selectById(msg.getOrderId());
+                if (order != null) {
+                    List<OrderItem> items = orderItemMapper.selectList(
+                        new LambdaQueryWrapper<OrderItem>()
+                            .eq(OrderItem::getOrderId, order.getId())
+                    );
+                    order.setOrderItems(items);
+                    msg.setOrderData(order);
+                }
+            } else if (msg.getContent() != null && msg.getContent().contains("【订单咨询】")) {
+                // 尝试从消息内容中解析订单号（支持中英文冒号）
+                String content = msg.getContent();
+                String orderNoStr = null;
+                
+                // 先尝试中文冒号
+                int orderNoIndex = content.indexOf("订单号：");
+                if (orderNoIndex != -1) {
+                    orderNoStr = content.substring(orderNoIndex + "订单号：".length());
+                } else {
+                    // 再尝试英文冒号
+                    orderNoIndex = content.indexOf("订单号: ");
+                    if (orderNoIndex != -1) {
+                        orderNoStr = content.substring(orderNoIndex + "订单号: ".length());
+                    }
+                }
+                
+                if (orderNoStr != null) {
+                    // 找到后面的换行或结束
+                    int endIndex = orderNoStr.indexOf("\n");
+                    if (endIndex != -1) {
+                        orderNoStr = orderNoStr.substring(0, endIndex);
+                    }
+                    orderNoStr = orderNoStr.trim();
+                    // 根据订单号查询订单
+                    LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+                    orderWrapper.eq(Order::getOrderNo, orderNoStr);
+                    Order order = orderMapper.selectOne(orderWrapper);
+                    if (order != null) {
+                        List<OrderItem> items = orderItemMapper.selectList(
+                            new LambdaQueryWrapper<OrderItem>()
+                                .eq(OrderItem::getOrderId, order.getId())
+                        );
+                        order.setOrderItems(items);
+                        msg.setOrderData(order);
+                    }
+                }
             }
         }
 
@@ -829,6 +918,59 @@ public class SellerPortalController {
         historyWrapper.eq(SellerMessage::getUserId, message.getUserId());
         historyWrapper.orderByAsc(SellerMessage::getCreatedAt);
         List<SellerMessage> history = sellerMessageMapper.selectList(historyWrapper);
+        
+        // 为历史消息中的订单消息加载订单数据
+        for (SellerMessage msg : history) {
+            // 优先使用 orderId 字段查询订单，如果没有则尝试从内容解析
+            if (msg.getOrderId() != null) {
+                Order order = orderMapper.selectById(msg.getOrderId());
+                if (order != null) {
+                    List<OrderItem> items = orderItemMapper.selectList(
+                        new LambdaQueryWrapper<OrderItem>()
+                            .eq(OrderItem::getOrderId, order.getId())
+                    );
+                    order.setOrderItems(items);
+                    msg.setOrderData(order);
+                }
+            } else if (msg.getContent() != null && msg.getContent().contains("【订单咨询】")) {
+                // 尝试从消息内容中解析订单号（支持中英文冒号）
+                String content = msg.getContent();
+                String orderNoStr = null;
+                
+                // 先尝试中文冒号
+                int orderNoIndex = content.indexOf("订单号：");
+                if (orderNoIndex != -1) {
+                    orderNoStr = content.substring(orderNoIndex + "订单号：".length());
+                } else {
+                    // 再尝试英文冒号
+                    orderNoIndex = content.indexOf("订单号: ");
+                    if (orderNoIndex != -1) {
+                        orderNoStr = content.substring(orderNoIndex + "订单号: ".length());
+                    }
+                }
+                
+                if (orderNoStr != null) {
+                    // 找到后面的换行或结束
+                    int endIndex = orderNoStr.indexOf("\n");
+                    if (endIndex != -1) {
+                        orderNoStr = orderNoStr.substring(0, endIndex);
+                    }
+                    orderNoStr = orderNoStr.trim();
+                    // 根据订单号查询订单
+                    LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+                    orderWrapper.eq(Order::getOrderNo, orderNoStr);
+                    Order order = orderMapper.selectOne(orderWrapper);
+                    if (order != null) {
+                        List<OrderItem> items = orderItemMapper.selectList(
+                            new LambdaQueryWrapper<OrderItem>()
+                                .eq(OrderItem::getOrderId, order.getId())
+                        );
+                        order.setOrderItems(items);
+                        msg.setOrderData(order);
+                    }
+                }
+            }
+        }
         result.put("history", history);
 
         // 标记未读消息为已读
@@ -1026,5 +1168,211 @@ public class SellerPortalController {
         }
 
         return Result.success(order);
+    }
+
+    @GetMapping("/orders/user/{userId}")
+    public Result<Map<String, Object>> getUserOrders(
+            HttpServletRequest request,
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer size) {
+        Long sellerId = (Long) request.getAttribute("sellerId");
+
+        List<Long> productIds = productMapper.selectList(
+            new LambdaQueryWrapper<Product>().eq(Product::getSellerId, sellerId)
+        ).stream().map(Product::getId).collect(Collectors.toList());
+
+        if (productIds.isEmpty()) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("records", List.of());
+            data.put("total", 0L);
+            return Result.success(data);
+        }
+
+        List<Long> orderIds = orderItemMapper.selectList(
+            new LambdaQueryWrapper<OrderItem>().in(OrderItem::getProductId, productIds)
+        ).stream().map(OrderItem::getOrderId).distinct().collect(Collectors.toList());
+
+        if (orderIds.isEmpty()) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("records", List.of());
+            data.put("total", 0L);
+            return Result.success(data);
+        }
+
+        Page<Order> pageInfo = new Page<>(page, size);
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(Order::getId, orderIds);
+        wrapper.eq(Order::getUserId, userId);
+        wrapper.orderByDesc(Order::getCreatedAt);
+        Page<Order> result = orderMapper.selectPage(pageInfo, wrapper);
+
+        for (Order order : result.getRecords()) {
+            List<OrderItem> items = orderItemMapper.selectList(
+                new LambdaQueryWrapper<OrderItem>()
+                    .eq(OrderItem::getOrderId, order.getId())
+                    .in(OrderItem::getProductId, productIds)
+            );
+            order.setOrderItems(items);
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("records", result.getRecords());
+        data.put("total", result.getTotal());
+        data.put("pages", result.getPages());
+        data.put("current", result.getCurrent());
+        data.put("size", result.getSize());
+
+        return Result.success(data);
+    }
+
+    @PutMapping("/consultations/{id}/mark-read")
+    public Result<Void> markConsultationRead(
+            HttpServletRequest request,
+            @PathVariable Long id) {
+        Long sellerId = (Long) request.getAttribute("sellerId");
+
+        SellerMessage message = sellerMessageMapper.selectById(id);
+        if (message == null) {
+            return Result.error(404, "咨询不存在");
+        }
+
+        if (!message.getSellerId().equals(sellerId)) {
+            return Result.error(403, "无权操作此咨询");
+        }
+
+        message.setIsRead(1);
+        sellerMessageMapper.updateById(message);
+
+        return Result.success(null);
+    }
+
+    @GetMapping("/after-sales")
+    public Result<Map<String, Object>> getAfterSalesList(
+            HttpServletRequest request,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size) {
+        Long sellerId = (Long) request.getAttribute("sellerId");
+
+        Page<AfterSales> pageInfo = new Page<>(page, size);
+        LambdaQueryWrapper<AfterSales> wrapper = new LambdaQueryWrapper<>();
+
+        wrapper.eq(AfterSales::getSellerId, sellerId);
+
+        if (status != null && !status.isEmpty()) {
+            wrapper.eq(AfterSales::getStatus, status);
+        }
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            wrapper.and(w -> w.like(AfterSales::getAfterSalesNo, keyword)
+                    .or().like(AfterSales::getReason, keyword));
+        }
+        if (startDate != null && !startDate.isEmpty()) {
+            wrapper.ge(AfterSales::getCreatedAt, startDate + " 00:00:00");
+        }
+        if (endDate != null && !endDate.isEmpty()) {
+            wrapper.le(AfterSales::getCreatedAt, endDate + " 23:59:59");
+        }
+        wrapper.orderByDesc(AfterSales::getCreatedAt);
+
+        Page<AfterSales> result = afterSalesMapper.selectPage(pageInfo, wrapper);
+
+        for (AfterSales as : result.getRecords()) {
+            if (as.getProductId() != null) {
+                Product product = productMapper.selectById(as.getProductId());
+                if (product != null) {
+                    as.setProductName(product.getName());
+                    as.setProductImage(product.getImage());
+                }
+                LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+                itemWrapper.eq(OrderItem::getOrderId, as.getOrderId())
+                           .eq(OrderItem::getProductId, as.getProductId());
+                OrderItem orderItem = orderItemMapper.selectOne(itemWrapper);
+                if (orderItem != null) {
+                    as.setQuantity(orderItem.getQuantity());
+                    as.setOrderItemPrice(orderItem.getPrice());
+                }
+            }
+            if (as.getOrderId() != null) {
+                Order order = orderMapper.selectById(as.getOrderId());
+                if (order != null) {
+                    as.setOrderNo(order.getOrderNo());
+                }
+            }
+            if (as.getUserId() != null) {
+                User user = userMapper.selectById(as.getUserId());
+                if (user != null) {
+                    as.setUserNickname(user.getNickname());
+                    as.setUserAvatar(user.getAvatar());
+                }
+            }
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("records", result.getRecords());
+        data.put("total", result.getTotal());
+        data.put("pages", result.getPages());
+        data.put("current", result.getCurrent());
+        data.put("size", result.getSize());
+
+        return Result.success(data);
+    }
+
+    @GetMapping("/after-sales/counts")
+    public Result<Map<String, Object>> getAfterSalesCounts(HttpServletRequest request) {
+        Long sellerId = (Long) request.getAttribute("sellerId");
+
+        LambdaQueryWrapper<AfterSales> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(AfterSales::getSellerId, sellerId);
+
+        long total = afterSalesMapper.selectCount(wrapper);
+
+        LambdaQueryWrapper<AfterSales> pendingWrapper = new LambdaQueryWrapper<>();
+        pendingWrapper.eq(AfterSales::getSellerId, sellerId)
+                      .eq(AfterSales::getStatus, "PENDING");
+        long pending = afterSalesMapper.selectCount(pendingWrapper);
+
+        LambdaQueryWrapper<AfterSales> completedWrapper = new LambdaQueryWrapper<>();
+        completedWrapper.eq(AfterSales::getSellerId, sellerId)
+                         .eq(AfterSales::getStatus, "COMPLETED");
+        long completed = afterSalesMapper.selectCount(completedWrapper);
+
+        LambdaQueryWrapper<AfterSales> rejectedWrapper = new LambdaQueryWrapper<>();
+        rejectedWrapper.eq(AfterSales::getSellerId, sellerId)
+                       .eq(AfterSales::getStatus, "REJECTED");
+        long rejected = afterSalesMapper.selectCount(rejectedWrapper);
+
+        Map<String, Object> counts = new HashMap<>();
+        counts.put("total", total);
+        counts.put("pending", pending);
+        counts.put("completed", completed);
+        counts.put("rejected", rejected);
+
+        return Result.success(counts);
+    }
+
+    @PutMapping("/after-sales/{id}/handle")
+    public Result<Void> handleAfterSales(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> params) {
+        Long sellerId = (Long) request.getAttribute("sellerId");
+
+        AfterSales afterSales = afterSalesMapper.selectById(id);
+        if (afterSales == null || !afterSales.getSellerId().equals(sellerId)) {
+            return Result.error(403, "无权操作此售后单");
+        }
+
+        String status = (String) params.get("status");
+        String handleRemark = (String) params.get("handleRemark");
+
+        afterSales.setStatus(status);
+        afterSales.setHandleRemark(handleRemark);
+        afterSalesMapper.updateById(afterSales);
+
+        return Result.success(null);
     }
 }

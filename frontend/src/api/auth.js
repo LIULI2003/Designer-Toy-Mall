@@ -22,7 +22,7 @@ export function updateUserInfo(data) {
 export function updateAvatar(formData) {
   return request({
     url: '/auth/info/avatar',
-    method: 'post',
+    method: 'put',
     data: formData,
     headers: {
       'Content-Type': 'multipart/form-data'

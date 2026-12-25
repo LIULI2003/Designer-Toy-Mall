@@ -31,4 +31,9 @@ public class SellerMessage {
 
     @TableField(exist = false)
     private String avatar;
+
+    private Long orderId;
+
+    @TableField(exist = false)
+    private Object orderData;
 }

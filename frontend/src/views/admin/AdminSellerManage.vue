@@ -272,6 +272,19 @@
                 <span class="reason-label">拒绝原因：</span>
                 <span class="reason-text">{{ app.rejectReason }}</span>
               </div>
+              <div class="password-info" v-else-if="app.status === 'APPROVED'">
+                <div class="password-row" v-if="app.password">
+                  <span class="password-label">用户名：</span>
+                  <span class="password-value">{{ app.username }}</span>
+                </div>
+                <div class="password-row" v-if="app.password">
+                  <span class="password-label">密码：</span>
+                  <span class="password-value">{{ app.password }}</span>
+                </div>
+                <el-button v-else type="primary" size="small" @click="handleGeneratePassword(app)">
+                  生成密码
+                </el-button>
+              </div>
             </div>
           </div>
         </div>
@@ -335,15 +348,35 @@
         <el-button type="danger" @click="confirmReject">确认拒绝</el-button>
       </template>
     </el-dialog>
+
+    <!-- Custom Confirm Dialog -->
+    <el-dialog
+      v-model="confirmDialogVisible"
+      width="400px"
+      :show-close="false"
+      class="confirm-dialog"
+    >
+      <div class="confirm-dialog-content">
+        <div class="confirm-dialog-icon">
+          <el-icon><Warning /></el-icon>
+        </div>
+        <h3 class="confirm-dialog-title">{{ confirmDialogTitle }}</h3>
+        <p class="confirm-dialog-desc">{{ confirmDialogMessage }}</p>
+        <div class="confirm-dialog-actions">
+          <button class="btn btn-secondary" @click="handleConfirmCancel">取消</button>
+          <button class="btn btn-primary" @click="handleConfirmOk">确定</button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Edit, Phone, Message, Shop, CircleCheck, CircleClose, Document, Clock, Tickets, User, ArrowRight } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { Search, Edit, Phone, Message, Shop, CircleCheck, CircleClose, Document, Clock, Tickets, User, ArrowRight, Warning } from '@element-plus/icons-vue'
 import { getAdminSellers, updateAdminSeller, updateAdminSellerStatus, getAdminSellerStats, getAdminSellerById } from '@/api/adminSeller'
-import { getAdminSellerApplications, approveSellerApplication, rejectSellerApplication, getAdminSellerApplicationCounts } from '@/api/sellerApplication'
+import { getAdminSellerApplications, approveSellerApplication, rejectSellerApplication, getAdminSellerApplicationCounts, generateSellerApplicationPassword } from '@/api/sellerApplication'
 
 const loading = ref(false)
 const sellers = ref([])
@@ -387,6 +420,10 @@ const form = reactive({
 const rejectDialogVisible = ref(false)
 const currentApp = ref(null)
 const rejectReason = ref('')
+const confirmDialogVisible = ref(false)
+const confirmDialogTitle = ref('')
+const confirmDialogMessage = ref('')
+let confirmCallback = null
 
 const formatTime = (time) => {
   if (!time) return '-'
@@ -527,12 +564,10 @@ const handleSave = async () => {
 
 const handleToggleStatus = async (seller) => {
   const action = seller.status === 1 ? '下线' : '上线'
-  try {
-    await ElMessageBox.confirm(
-      `确定要${action}商家"${seller.sellerName || seller.brandName || seller.id}"吗？`,
-      '提示',
-      { type: 'warning' }
-    )
+  confirmDialogTitle.value = action === '下线' ? '下线确认' : '上线确认'
+  confirmDialogMessage.value = `确定要${action}商家"${seller.sellerName || seller.brandName || seller.id}"吗？`
+  
+  confirmCallback = async () => {
     const newStatus = seller.status === 1 ? 0 : 1
     const res = await updateAdminSellerStatus(seller.id, newStatus)
     if (res.code === 200) {
@@ -542,21 +577,16 @@ const handleToggleStatus = async (seller) => {
     } else {
       ElMessage.error(res.message || `${action}失败`)
     }
-  } catch (e) {
-    if (e !== 'cancel') {
-      console.error('操作失败:', e)
-      ElMessage.error('操作失败')
-    }
   }
+  
+  confirmDialogVisible.value = true
 }
 
 const handleApprove = async (app) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要通过"${app.sellerName}"的商家申请吗？`,
-      '提示',
-      { type: 'warning' }
-    )
+  confirmDialogTitle.value = '确认通过'
+  confirmDialogMessage.value = `确定要通过"${app.sellerName}"的商家申请吗？`
+  
+  confirmCallback = async () => {
     const res = await approveSellerApplication(app.id)
     if (res.code === 200) {
       ElMessage.success('已通过申请')
@@ -565,12 +595,27 @@ const handleApprove = async (app) => {
     } else {
       ElMessage.error(res.message || '操作失败')
     }
-  } catch (e) {
-    if (e !== 'cancel') {
+  }
+  
+  confirmDialogVisible.value = true
+}
+
+const handleConfirmOk = async () => {
+  if (confirmCallback) {
+    try {
+      await confirmCallback()
+    } catch (e) {
       console.error('操作失败:', e)
       ElMessage.error('操作失败')
     }
   }
+  confirmDialogVisible.value = false
+  confirmCallback = null
+}
+
+const handleConfirmCancel = () => {
+  confirmDialogVisible.value = false
+  confirmCallback = null
 }
 
 const handleReject = (app) => {
@@ -598,6 +643,23 @@ const confirmReject = async () => {
     console.error('操作失败:', e)
     ElMessage.error('操作失败')
   }
+}
+
+const handleGeneratePassword = async (app) => {
+  confirmDialogTitle.value = '生成密码'
+  confirmDialogMessage.value = `确定要为"${app.sellerName}"生成新的6位随机密码吗？`
+
+  confirmCallback = async () => {
+    const res = await generateSellerApplicationPassword(app.id)
+    if (res.code === 200) {
+      ElMessage.success('密码生成成功')
+      loadApplications()
+    } else {
+      ElMessage.error(res.message || '操作失败')
+    }
+  }
+
+  confirmDialogVisible.value = true
 }
 
 onMounted(() => {
@@ -763,20 +825,30 @@ onMounted(() => {
 }
 
 .seller-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
 }
 
 .seller-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 16px;
+  gap: 10px;
+  padding: 16px 12px;
   background: var(--color-bg-primary);
   border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  transition: all var(--transition-fast);
   animation: fadeInUp 0.3s ease forwards;
   opacity: 0;
+}
+
+.seller-item:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  background: linear-gradient(135deg, var(--color-bg-primary), var(--color-bg-secondary));
 }
 
 @keyframes fadeInUp {
@@ -795,10 +867,10 @@ onMounted(() => {
 }
 
 .logo-placeholder {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
+  background: linear-gradient(135deg, var(--color-bg-secondary), var(--color-bg-glass));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -808,60 +880,67 @@ onMounted(() => {
 .seller-info {
   flex: 1;
   min-width: 0;
+  text-align: center;
+  width: 100%;
 }
 
 .seller-name {
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .seller-brand {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .seller-contact {
   display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
 }
 
 .contact-item {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: 3px;
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 
 .seller-side {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: 120px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
 }
 
 .seller-date {
-  text-align: right;
+  text-align: center;
 }
 
 .date-label {
-  font-size: 12px;
+  font-size: 10px;
   color: var(--color-text-tertiary);
   display: block;
 }
 
 .date-value {
-  font-size: 13px;
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 
 .status-badge {
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 10px;
 }
 
 .status-badge.active {
@@ -891,7 +970,15 @@ onMounted(() => {
 
 .seller-actions {
   display: flex;
-  gap: 8px;
+  gap: 5px;
+  justify-content: center;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.seller-actions .el-button {
+  padding: 6px 10px;
+  font-size: 11px;
 }
 
 .reject-reason {
@@ -933,75 +1020,58 @@ onMounted(() => {
 
 .tab-section {
   margin-bottom: 20px;
-  padding: 20px 24px;
+  padding: 0;
+  background: transparent;
 }
 
 .tab-container {
   display: flex;
-  gap: 16px;
+  gap: 24px;
 }
 
 .tab-btn {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-primary);
+  padding: 24px 28px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: #ffffff;
   cursor: pointer;
-  transition: all var(--transition-base);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   flex: 1;
   position: relative;
-  overflow: hidden;
-}
-
-.tab-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
-  opacity: 0;
-  transition: opacity var(--transition-fast);
+  overflow: visible;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
 }
 
 .tab-btn:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.tab-btn:hover::before {
-  opacity: 1;
+  transform: translateY(-8px);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
 }
 
 .tab-btn.active {
-  border-color: var(--color-primary);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.05), rgba(99, 102, 241, 0.02));
-}
-
-.tab-btn.active::before {
-  opacity: 1;
+  background: #ffffff;
+  box-shadow: 0 8px 32px rgba(99, 102, 241, 0.15);
 }
 
 .tab-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
-  font-size: 22px;
+  font-size: 24px;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
 .tab-icon.applications {
   background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
 
 .tab-content {
@@ -1013,35 +1083,36 @@ onMounted(() => {
 }
 
 .tab-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f2937;
 }
 
 .tab-desc {
   font-size: 13px;
-  color: var(--color-text-secondary);
+  color: #6b7280;
 }
 
 .tab-arrow {
-  color: var(--color-text-tertiary);
-  font-size: 18px;
-  transition: transform var(--transition-fast);
+  color: #9ca3af;
+  font-size: 20px;
+  transition: transform 0.3s ease, color 0.3s ease;
 }
 
 .tab-btn:hover .tab-arrow {
-  transform: translateX(4px);
+  transform: translateX(6px);
   color: var(--color-primary);
 }
 
 .tab-badge {
-  background: var(--color-danger);
+  background: #ef4444;
   color: white;
-  padding: 4px 12px;
-  border-radius: 12px;
+  padding: 5px 14px;
+  border-radius: 14px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   animation: pulse 2s infinite;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 
 @keyframes pulse {
@@ -1049,7 +1120,90 @@ onMounted(() => {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.05);
+    transform: scale(1.08);
   }
+}
+</style>
+
+<style>
+/* Confirm Dialog Styles - 放在非 scoped 的 style 标签中，因为 el-dialog 挂载在 body 上 */
+.confirm-dialog .el-dialog {
+  border-radius: var(--radius-xl);
+}
+
+.confirm-dialog-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+  text-align: center;
+}
+
+.confirm-dialog-icon {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-glass);
+  border-radius: 50%;
+  margin-bottom: 20px;
+}
+
+.confirm-dialog-icon .el-icon {
+  font-size: 32px;
+  color: var(--color-text-secondary);
+}
+
+.confirm-dialog-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
+}
+
+.confirm-dialog-desc {
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  margin: 0 0 28px 0;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.confirm-dialog-actions .btn {
+  flex: 1;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: none;
+  outline: none;
+}
+
+.confirm-dialog-actions .btn-primary {
+  background: var(--color-text-primary);
+  color: var(--color-bg-primary);
+}
+
+.confirm-dialog-actions .btn-primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.confirm-dialog-actions .btn-secondary {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.confirm-dialog-actions .btn-secondary:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-hover);
+  background: var(--color-bg-glass);
 }
 </style>

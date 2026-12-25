@@ -67,13 +67,15 @@
             class="order-item"
             :style="{ animationDelay: `${index * 0.05}s` }"
           >
-            <div class="order-main">
+            <div class="order-image-section">
               <div class="product-images" v-if="order.items && order.items.length > 0">
                 <div class="product-img" v-for="(item, idx) in order.items.slice(0, 4)" :key="idx">
                   <img :src="item.productImage" :alt="item.productName" />
                 </div>
                 <div class="product-count" v-if="order.items.length > 4">+{{ order.items.length - 4 }}</div>
               </div>
+            </div>
+            <div class="order-content">
               <div class="order-info">
                 <div class="order-header">
                   <span class="order-no">{{ order.orderNo }}</span>
@@ -87,28 +89,28 @@
                   <span v-if="order.items.length > 1">等{{ order.items.length }}件商品</span>
                 </div>
                 <div class="user-row">
-                  <el-avatar :size="24" :src="order.userAvatar">
-                    {{ (order.username || 'U').charAt(0).toUpperCase() }}
+                  <el-avatar :size="18" :src="order.avatar || order.userAvatar">
+                    {{ (order.nickname || order.username || 'U').charAt(0).toUpperCase() }}
                   </el-avatar>
-                  <span class="username">{{ order.username || '用户' }}</span>
+                  <span class="username">{{ order.nickname || order.username || '用户' }}</span>
                 </div>
               </div>
-            </div>
-            <div class="order-side">
-              <div class="order-price">¥{{ order.totalAmount }}</div>
-              <div class="order-actions">
-                <el-button type="primary" link @click="handleView(order)">
-                  <el-icon><View /></el-icon>
-                  查看
-                </el-button>
-                <el-button
-                  v-if="order.orderStatus === 'CONFIRMED'"
-                  type="success" link
-                  @click="openDeliverDialog(order)"
-                >
-                  <el-icon><ChatDotRound /></el-icon>
-                  去发货
-                </el-button>
+              <div class="order-side">
+                <div class="order-price">¥{{ order.totalAmount }}</div>
+                <div class="order-actions">
+                  <el-button type="primary" link @click="handleView(order)">
+                    <el-icon><View /></el-icon>
+                    查看
+                  </el-button>
+                  <el-button
+                    v-if="order.orderStatus === 'CONFIRMED'"
+                    type="success" link
+                    @click="openDeliverDialog(order)"
+                  >
+                    <el-icon><ChatDotRound /></el-icon>
+                    去发货
+                  </el-button>
+                </div>
               </div>
             </div>
           </div>
@@ -213,6 +215,21 @@
 
     <el-dialog v-model="deliverDialogVisible" title="订单发货" width="500px" destroy-on-close class="order-dialog">
       <el-form ref="deliverFormRef" :model="deliverForm" :rules="deliverRules" label-width="100px" class="deliver-form">
+        <el-form-item label="发货仓库" prop="warehouseId">
+          <el-select
+            v-model="deliverForm.warehouseId"
+            placeholder="请选择发货仓库"
+            filterable
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in warehouseList"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="快递公司" prop="trackingCompany">
           <el-select
             v-model="deliverForm.trackingCompany"
@@ -308,14 +325,17 @@ const updateTabCounts = () => {
 const dialogVisible = ref(false)
 const currentOrder = ref(null)
 
+const warehouseList = ref([])
 const deliverDialogVisible = ref(false)
 const deliverForm = ref({
   orderId: null,
   trackingNo: '',
-  trackingCompany: ''
+  trackingCompany: '',
+  warehouseId: null
 })
 const deliverFormRef = ref(null)
 const deliverRules = {
+  warehouseId: [{ required: true, message: '请选择发货仓库', trigger: 'change' }],
   trackingNo: [{ required: true, message: '请输入快递单号', trigger: 'blur' }],
   trackingCompany: [{ required: true, message: '请选择快递公司', trigger: 'change' }]
 }
@@ -422,10 +442,20 @@ const handleView = async (row) => {
   }
 }
 
+const loadWarehouseList = async () => {
+  try {
+    const res = await request({ url: '/warehouses', method: 'get' })
+    warehouseList.value = res.data || []
+  } catch (e) {
+    console.error(e)
+  }
+}
+
 const openDeliverDialog = (row) => {
   deliverForm.value.orderId = row.id
   deliverForm.value.trackingNo = ''
   deliverForm.value.trackingCompany = ''
+  deliverForm.value.warehouseId = null
   deliverDialogVisible.value = true
 }
 
@@ -440,7 +470,8 @@ const handleDeliver = async () => {
           method: 'post',
           data: {
             trackingNo: deliverForm.value.trackingNo,
-            trackingCompany: deliverForm.value.trackingCompany
+            trackingCompany: deliverForm.value.trackingCompany,
+            warehouseId: deliverForm.value.warehouseId
           }
         })
         ElMessage.success('发货成功')
@@ -458,6 +489,7 @@ const handleDeliver = async () => {
 onMounted(() => {
   loadOrders()
   loadStatusCounts()
+  loadWarehouseList()
 })
 </script>
 
@@ -653,20 +685,23 @@ onMounted(() => {
 
 .order-list {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
 
 .order-item {
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-secondary);
-  border-radius: 12px;
-  padding: 20px;
-  transition: all var(--transition-fast);
-  border: 1px solid var(--color-border);
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 0;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   animation: fadeInUp 0.4s ease-out both;
-  gap: 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  gap: 0;
 }
 
 @keyframes fadeInUp {
@@ -681,32 +716,29 @@ onMounted(() => {
 }
 
 .order-item:hover {
-  border-color: var(--color-text-tertiary);
-  transform: translateY(-2px);
-  background: var(--color-bg-glass);
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px rgba(102, 126, 234, 0.2);
+  border-color: rgba(102, 126, 234, 0.3);
 }
 
-.order-main {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  flex: 1;
-  min-width: 0;
+.order-image-section {
+  width: 100%;
+  padding: 10px 10px 0 10px;
 }
 
 .product-images {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .product-img {
-  width: 60px;
-  height: 60px;
-  border-radius: 8px;
+  width: 45px;
+  height: 45px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
 }
 
 .product-img img {
@@ -716,17 +748,25 @@ onMounted(() => {
 }
 
 .product-count {
-  width: 60px;
-  height: 60px;
-  border-radius: 8px;
-  background: var(--color-bg-glass);
-  border: 1px solid var(--color-border);
+  width: 45px;
+  height: 45px;
+  border-radius: 6px;
+  background: rgba(102, 126, 234, 0.15);
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+  font-size: 10px;
+  color: #667eea;
   font-weight: 600;
+}
+
+.order-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 8px 10px 10px 10px;
+  gap: 8px;
 }
 
 .order-info {
@@ -734,32 +774,32 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .order-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .order-no {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-text-primary);
   font-family: 'Courier New', monospace;
 }
 
 .order-time {
-  font-size: 12px;
+  font-size: 10px;
   color: var(--color-text-tertiary);
 }
 
 .status-tag {
-  font-size: 11px;
-  padding: 3px 10px;
-  border-radius: 10px;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 6px;
   font-weight: 600;
 }
 
@@ -790,7 +830,7 @@ onMounted(() => {
 }
 
 .product-name {
-  font-size: 14px;
+  font-size: 12px;
   color: var(--color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -799,45 +839,43 @@ onMounted(() => {
 
 .product-name span {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: 10px;
 }
 
 .user-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .username {
-  font-size: 13px;
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 
 .order-side {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 70px;
 }
 
 .order-price {
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: #f5576c;
 }
 
 .order-actions {
   display: flex;
-  gap: 8px;
+  gap: 4px;
 }
 
 .order-actions .el-button {
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: 4px 6px;
+  font-size: 11px;
 }
 
 .pagination-wrapper {

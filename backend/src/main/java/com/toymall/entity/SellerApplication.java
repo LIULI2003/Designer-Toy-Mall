@@ -23,6 +23,7 @@ public class SellerApplication {
 
     private String status;
     private String rejectReason;
+    private String password;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
